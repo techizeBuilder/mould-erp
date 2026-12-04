@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Sales;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Sales\Concerns\HandlesProductLines;
+use App\Models\Customer;
 use App\Models\Lead;
 use App\Models\LeadItem;
 use App\Models\Product;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -105,13 +107,58 @@ class LeadController extends Controller
         return redirect()->route('sales.leads.index')->with('success', "Lead \"{$lead->code}\" deleted.");
     }
 
+    /**
+     * Buyer search on the lead form: customers first, then buyers from earlier leads who aren't
+     * customers yet (one per mobile number). Each result carries the details to fill in.
+     */
+    public function buyerSearch(Request $request): JsonResponse
+    {
+        $term = trim((string) $request->query('q', ''));
+        $like = '%'.$term.'%';
+        $match = fn ($q) => $q->where(fn ($q) => $q->where('company_name', 'like', $like)->orWhere('contact_person', 'like', $like)
+            ->orWhere('phone', 'like', $like)->orWhere('email', 'like', $like)->orWhere('gstin', 'like', $like));
+        $fields = ['company_name', 'contact_person', 'phone', 'email', 'city', 'state', 'address', 'gstin', 'industry'];
+        $row = fn ($buyer, string $badge) => [
+            'id' => null,
+            'title' => $buyer->company_name,
+            'badge' => $badge,
+            'meta' => collect([$buyer->code, $buyer->contact_person, $buyer->phone, $buyer->email, $buyer->city])->filter()->join(' · '),
+            'fill' => $buyer->only($fields),
+        ];
+
+        $customers = Customer::where('status', 'active')->when($term !== '', $match)->orderBy('company_name')->limit(10)->get();
+        $known = $customers->pluck('phone')->all();
+        $leads = Lead::when($term !== '', $match)
+            ->whereNotIn('phone', Customer::pluck('phone'))
+            ->latest('id')->limit(30)->get()
+            ->unique('phone')->reject(fn (Lead $l) => in_array($l->phone, $known, true))
+            ->take(max(0, 15 - $customers->count()));
+
+        return response()->json($customers->map(fn ($c) => $row($c, 'Customer'))
+            ->concat($leads->map(fn ($l) => $row($l, 'Earlier lead')))->values());
+    }
+
+    /** Product search for lead lines: active Product Master records by code, name or bill name. */
+    public function productSearch(Request $request): JsonResponse
+    {
+        $term = trim((string) $request->query('q', ''));
+        $like = '%'.$term.'%';
+
+        return response()->json(Product::where('status', 'active')
+            ->when($term !== '', fn ($q) => $q->where(fn ($q) => $q->where('code', 'like', $like)->orWhere('name', 'like', $like)->orWhere('bill_name', 'like', $like)))
+            ->orderBy('code')->limit(15)->get()
+            ->map(fn (Product $p) => [
+                'id' => $p->id,
+                'title' => $p->name,
+                'badge' => $p->typeLabel(),
+                'meta' => collect([$p->code, $p->bill_name])->filter()->join(' · '),
+            ]));
+    }
+
     protected function syncItems(Lead $lead, array $rows): void
     {
         foreach ($rows as $row) {
-            $lead->items()->create($this->productLineAttributes($row) + [
-                'qty_basis' => $row['qty_basis'],
-                'target_price' => $row['target_price'] ?? null,
-            ]);
+            $lead->items()->create($this->productLineAttributes($row) + ['qty_basis' => $row['qty_basis']]);
         }
     }
 
@@ -121,7 +168,7 @@ class LeadController extends Controller
             'lead' => $lead,
             'nextCode' => $nextCode,
             'rows' => $this->formRows($request, $lead->exists
-                ? $lead->items->map(fn (LeadItem $i) => $i->toFormRow() + ['qty_basis' => $i->qty_basis, 'target_price' => $i->target_price !== null ? (float) $i->target_price : null])
+                ? $lead->items->map(fn (LeadItem $i) => $i->toFormRow() + ['qty_basis' => $i->qty_basis])
                 : []),
             'assignees' => $this->assignees(),
             'statuses' => array_unique([...Lead::MANUAL_STATUSES, $lead->status ?? 'new']),
@@ -150,7 +197,6 @@ class LeadController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             ...$this->productLineRules(),
             'items.*.qty_basis' => ['required', Rule::in(array_keys(LeadItem::QTY_BASES))],
-            'items.*.target_price' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
         ], [
             'lost_reason.required_if' => 'Pick why this lead was lost.',
             'phone.regex' => 'Enter a valid mobile number.',

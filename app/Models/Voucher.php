@@ -17,17 +17,48 @@ class Voucher extends Model
      * accepts (null = any group other than a money account). Journal has free lines instead.
      */
     public const TYPES = [
-        'receipt' => ['label' => 'Receipt', 'prefix' => 'RCT', 'hint' => 'Money received.', 'main' => 'Received into', 'counter' => 'Received from'],
-        'payment' => ['label' => 'Payment', 'prefix' => 'PAY', 'hint' => 'Money paid: suppliers, expenses, salaries.', 'main' => 'Paid from', 'counter' => 'Paid to'],
-        'contra' => ['label' => 'Contra', 'prefix' => 'CNT', 'hint' => 'Between cash and bank.', 'main' => 'Transfer to', 'counter' => 'Transfer from'],
-        'sales' => ['label' => 'Sales', 'prefix' => 'SAL', 'hint' => 'A sale, with GST.', 'main' => 'Customer', 'counter' => 'Sales ledger'],
-        'purchase' => ['label' => 'Purchase', 'prefix' => 'PUR', 'hint' => 'A purchase or bill, with GST.', 'main' => 'Supplier', 'counter' => 'Purchase / expense ledger'],
-        'journal' => ['label' => 'Journal', 'prefix' => 'JRN', 'hint' => 'Adjustments that move no cash.'],
+        'receipt' => ['label' => 'Money Received', 'prefix' => 'RCT', 'hint' => 'A customer (or anyone) paid you.', 'main' => 'Received into (cash / bank)', 'counter' => 'Received from'],
+        'payment' => ['label' => 'Money Paid', 'prefix' => 'PAY', 'hint' => 'You paid a supplier, an expense or salary.', 'main' => 'Paid from (cash / bank)', 'counter' => 'Paid to / for'],
+        'contra' => ['label' => 'Cash ↔ Bank Transfer', 'prefix' => 'CNT', 'hint' => 'Cash deposited in the bank, cash withdrawn, or bank to bank.', 'main' => 'Moved to', 'counter' => 'Moved from'],
+        'sales' => ['label' => 'Sale Bill', 'prefix' => 'SAL', 'hint' => 'You sold goods to a customer (with GST).', 'main' => 'Customer', 'counter' => 'Sale of'],
+        'purchase' => ['label' => 'Purchase Bill', 'prefix' => 'PUR', 'hint' => 'You bought goods or got a bill from a supplier (with GST).', 'main' => 'Supplier', 'counter' => 'Bought / spent on'],
+        'journal' => ['label' => 'Adjustment', 'prefix' => 'JRN', 'hint' => 'Corrections that move no money — usually done by your accountant.'],
+    ];
+
+    /** How money was received or paid. */
+    public const PAYMENT_MODES = [
+        'cash' => 'Cash',
+        'upi' => 'UPI',
+        'bank_transfer' => 'Bank transfer (NEFT / RTGS / IMPS)',
+        'cheque' => 'Cheque',
+        'card' => 'Card',
     ];
 
     public const GST_RATES = [0, 5, 12, 18, 28];
 
-    protected $fillable = ['voucher_date', 'reference', 'narration', 'main_ledger_id', 'counter_ledger_id', 'taxable_amount', 'gst_rate', 'is_interstate'];
+    /** What a bill can be for. Required on sale and purchase bills; "products" bills list Product Master items. */
+    public const BILL_FOR = [
+        'sales' => [
+            'products' => 'Products sold (bottles, jars, preforms, caps…)',
+            'mould' => 'Mould / tooling charges',
+            'job_work' => 'Job work / moulding service',
+            'scrap' => 'Scrap / waste sale',
+            'other' => 'Other',
+        ],
+        'purchase' => [
+            'raw_material' => 'Raw material (resin, masterbatch)',
+            'products' => 'Products bought for resale',
+            'packing' => 'Packing material',
+            'mould' => 'Mould / tooling',
+            'machinery' => 'Machinery / equipment',
+            'consumables' => 'Consumables & spares',
+            'service' => 'Service / job work / repair',
+            'expense' => 'Expense (power, rent, freight…)',
+            'other' => 'Other',
+        ],
+    ];
+
+    protected $fillable = ['voucher_date', 'reference', 'narration', 'main_ledger_id', 'counter_ledger_id', 'taxable_amount', 'gst_rate', 'is_interstate', 'payment_mode', 'bill_for'];
 
     protected function casts(): array
     {
@@ -62,6 +93,52 @@ class Voucher extends Model
         return $this->hasMany(VoucherLine::class);
     }
 
+    /** A bill's item lines. */
+    public function items(): HasMany
+    {
+        return $this->hasMany(VoucherItem::class)->orderBy('sort')->orderBy('id');
+    }
+
+    /** The bill photo uploaded at the gate that this bill was entered from. */
+    public function billUpload(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(BillUpload::class);
+    }
+
+    /** How a POS bill's goods leave the factory, with its gate pass. */
+    public function dispatch(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Dispatch::class);
+    }
+
+    /** The sales order a sale bill was raised against. */
+    public function salesOrder(): BelongsTo
+    {
+        return $this->belongsTo(SalesOrder::class);
+    }
+
+    /** A bill made at the POS counter: its stock and payment are handled there (cancel it from POS, not here). */
+    public function isPos(): bool
+    {
+        return $this->source === 'pos';
+    }
+
+    /** The Money Received entry made when a POS bill was paid at the counter. */
+    public function posReceipt(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'pos_receipt_id');
+    }
+
+    public function isBill(): bool
+    {
+        return in_array($this->type, ['sales', 'purchase'], true);
+    }
+
+    public function billForLabel(): ?string
+    {
+        return self::BILL_FOR[$this->type][$this->bill_for] ?? null;
+    }
+
     public function mainLedger(): BelongsTo
     {
         return $this->belongsTo(Ledger::class, 'main_ledger_id');
@@ -70,6 +147,35 @@ class Voucher extends Model
     public function counterLedger(): BelongsTo
     {
         return $this->belongsTo(Ledger::class, 'counter_ledger_id');
+    }
+
+    /** The order (won quotation) a payment was received against. */
+    public function quotation(): BelongsTo
+    {
+        return $this->belongsTo(Quotation::class);
+    }
+
+    public function paymentModeLabel(): ?string
+    {
+        return self::PAYMENT_MODES[$this->payment_mode] ?? null;
+    }
+
+    /** One plain sentence saying what happened, e.g. "₹5,000.00 received from Acme into Cash in Hand". */
+    public function summary(): string
+    {
+        $amount = '₹'.\App\Support\Money::format($this->amount);
+        $main = $this->mainLedger?->name;
+        $counter = $this->counterLedger?->name;
+        $via = $this->paymentModeLabel() ? ' by '.$this->paymentModeLabel() : '';
+
+        return match ($this->type) {
+            'receipt' => "$amount received from $counter into $main$via",
+            'payment' => "$amount paid to $counter from $main$via",
+            'contra' => "$amount moved from $counter to $main",
+            'sales' => "Sale bill to $main for $amount".($this->taxable_amount !== null ? ' (including GST)' : ''),
+            'purchase' => "Purchase bill from $main for $amount".($this->taxable_amount !== null ? ' (including GST)' : ''),
+            default => "Adjustment of $amount",
+        };
     }
 
     public function creator(): BelongsTo

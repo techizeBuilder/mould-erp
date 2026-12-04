@@ -26,6 +26,12 @@
                         <option value="{{ $value }}" @selected(request('type') === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
+                <select name="category" class="form-input w-auto">
+                    <option value="">Any category</option>
+                    @foreach (\App\Models\Machine::CATEGORIES as $value => $label)
+                        <option value="{{ $value }}" @selected(request('category') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
                 <select name="status" class="form-input w-auto">
                     <option value="">Any status</option>
                     @foreach (\App\Models\Machine::STATUSES as $value => $label)
@@ -33,7 +39,7 @@
                     @endforeach
                 </select>
                 <button class="btn btn-secondary">Filter</button>
-                @if (request()->hasAny(['search', 'type', 'status']))
+                @if (request()->hasAny(['search', 'type', 'category', 'status']))
                     <a href="{{ route('masters.machines.index') }}" class="text-sm font-semibold text-slate-500 hover:text-slate-700">Reset</a>
                 @endif
             </form>
@@ -44,11 +50,11 @@
                     <tr>
                         <th>Serial no.</th>
                         <th>Machine</th>
-                        <th>Type</th>
+                        <th>Type / category</th>
                         <th>Brand / model</th>
                         <th class="text-right">Tonnage</th>
                         <th class="text-center">Cavities</th>
-                        <th>Bottle size</th>
+                        <th>Volume size</th>
                         <th class="text-center">Moulds</th>
                         <th>Status</th>
                         <th class="text-right">Actions</th>
@@ -62,7 +68,7 @@
                                 <a href="{{ route('masters.machines.show', $machine) }}" class="font-semibold text-slate-800 hover:text-brand-600 hover:underline">{{ $machine->name }}</a>
                                 @if ($machine->location)<div class="text-xs text-slate-500">{{ $machine->location }}</div>@endif
                             </td>
-                            <td class="whitespace-nowrap">{{ $machine->typeLabel() ?? '—' }}</td>
+                            <td class="whitespace-nowrap">{{ $machine->typeLabel() ?? '—' }}@if ($machine->categoryLabel())<div class="text-xs text-slate-500">{{ $machine->categoryLabel() }}</div>@endif</td>
                             <td>{{ collect([$machine->make, $machine->model_no])->filter()->join(' / ') ?: '—' }}</td>
                             <td class="text-right tabular-nums whitespace-nowrap">{{ $machine->tonnage ? \App\Support\Capacity::trim($machine->tonnage).' T' : '—' }}</td>
                             <td class="text-center tabular-nums">{{ $machine->cavities ?? '—' }}</td>

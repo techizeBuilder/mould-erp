@@ -149,15 +149,30 @@
                         @endforeach
 
                         @if (in_array('won', $quotation->nextStatuses(), true))
-                            <details class="w-full rounded border border-emerald-200 bg-emerald-50/40" @if ($errors->has('won_on')) open @endif>
+                            @php $wonErrors = $errors->hasAny(['won_on', 'payment_amount', 'payment_mode', 'payment_ledger_id', 'payment_date', 'payment_reference']); @endphp
+                            <details class="w-full rounded-xl border border-emerald-200 bg-emerald-50/40" @if ($wonErrors) open @endif>
                                 <summary class="cursor-pointer px-4 py-2 text-sm font-semibold text-emerald-800">Mark Won — buyer placed the order</summary>
-                                <form method="POST" action="{{ route('sales.quotations.status', $quotation) }}" class="grid gap-4 border-t border-emerald-200 p-4 md:grid-cols-3">
+                                <form method="POST" action="{{ route('sales.quotations.status', $quotation) }}" class="grid gap-4 border-t border-emerald-200 p-4 md:grid-cols-3" data-won-form>
                                     @csrf
                                     <input type="hidden" name="status" value="won">
                                     <x-form.input name="po_number" label="Buyer's PO no." maxlength="60" />
                                     <x-form.input name="won_on" label="Order date" type="date" :value="now()->format('Y-m-d')" required />
-                                    <div class="flex items-end"><button class="btn btn-primary">Confirm order</button></div>
-                                    <p class="text-xs text-slate-600 md:col-span-3">{{ $quotation->customer_id ? 'The products are added to this customer\'s order history.' : 'A customer is created from the lead (or matched by mobile / GSTIN) and the products go into their order history.' }}</p>
+                                    <div class="flex items-end"><button type="button" class="btn btn-primary" data-dialog-open="won-dialog">Confirm order</button></div>
+                                    <p class="text-xs text-slate-600 md:col-span-3">{{ $quotation->customer_id ? 'The products are added to this customer\'s order history.' : 'A customer is created from the lead (or matched by mobile / GSTIN) and the products go into their order history.' }} Next you'll be asked whether any payment was received.</p>
+
+                                    <dialog id="won-dialog" class="m-auto w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-navy-950/50 backdrop:backdrop-blur-sm" @if ($wonErrors) data-open-on-load @endif>
+                                        <div class="border-b border-slate-200 bg-gradient-to-r from-emerald-50 to-white px-6 py-4">
+                                            <h3 class="text-lg font-bold text-navy-900">Order won 🎉 — any payment received?</h3>
+                                            <p class="text-sm text-slate-500">{{ $quotation->number() }} · {{ $quotation->buyerName() }} · ₹{{ Money::format($quotation->total) }}</p>
+                                        </div>
+                                        <div class="max-h-[70vh] overflow-y-auto px-6 py-5">
+                                            @include('sales.quotations._payment-fields', ['ask' => true, 'suggested' => null])
+                                        </div>
+                                        <div class="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3">
+                                            <button type="button" class="btn btn-secondary" data-dialog-close>Back</button>
+                                            <button class="btn btn-primary">Mark Won</button>
+                                        </div>
+                                    </dialog>
                                 </form>
                             </details>
                         @endif
@@ -178,6 +193,74 @@
                 </div>
             @endif
         @endmodule
+
+        @if ($quotation->status === 'won')
+            @php $received = (float) $payments->sum('amount'); $due = round((float) $quotation->total - $received, 2); @endphp
+            <div class="card card-emerald">
+                <div class="card-header flex-wrap">
+                    <div>
+                        <h2 class="card-title">Payments received</h2>
+                        <p class="text-xs text-slate-500">Money the buyer has paid against this order. Each one is also in Accounts → Money Entries.</p>
+                    </div>
+                    @module('sales_quotations', 'edit')
+                        <button type="button" class="btn btn-primary" data-dialog-open="payment-dialog"><x-icon name="plus" class="h-4 w-4" /> Record payment</button>
+                    @endmodule
+                </div>
+                <div class="grid gap-4 p-5 sm:grid-cols-3">
+                    <div class="rounded-xl bg-slate-50 p-4"><div class="text-xs font-semibold text-slate-500 uppercase">Order value</div><div class="mt-1 text-xl font-bold text-navy-900 tabular-nums">₹{{ Money::format($quotation->total) }}</div></div>
+                    <div class="rounded-xl bg-emerald-50 p-4"><div class="text-xs font-semibold text-emerald-700 uppercase">Received</div><div class="mt-1 text-xl font-bold text-emerald-700 tabular-nums">₹{{ Money::format($received) }}</div></div>
+                    <div class="rounded-xl {{ $due > 0 ? 'bg-amber-50' : 'bg-emerald-50' }} p-4">
+                        <div class="text-xs font-semibold {{ $due > 0 ? 'text-amber-700' : 'text-emerald-700' }} uppercase">{{ $due > 0 ? 'Still to receive' : ($due < 0 ? 'Paid extra' : 'Fully paid') }}</div>
+                        <div class="mt-1 text-xl font-bold {{ $due > 0 ? 'text-amber-700' : 'text-emerald-700' }} tabular-nums">₹{{ Money::format(abs($due)) }}</div>
+                    </div>
+                </div>
+                @if ($payments->isNotEmpty())
+                    <div class="overflow-x-auto border-t border-slate-200">
+                        <table class="table-classic">
+                            <thead><tr><th>Date</th><th>Paid by</th><th>Went into</th><th>Reference</th><th>Entry</th><th class="text-right">Amount</th></tr></thead>
+                            <tbody>
+                            @foreach ($payments as $payment)
+                                <tr>
+                                    <td class="whitespace-nowrap">{{ $payment->voucher_date->format('d M Y') }}</td>
+                                    <td>{{ $payment->paymentModeLabel() ?? '—' }}</td>
+                                    <td>{{ $payment->mainLedger?->name }}</td>
+                                    <td class="text-slate-600">{{ $payment->reference }}</td>
+                                    <td>
+                                        @module('accounts_vouchers', 'view')
+                                            <a href="{{ route('accounts.vouchers.show', $payment) }}" class="font-mono text-xs font-semibold text-brand-600 hover:underline">{{ $payment->code }}</a>
+                                        @else
+                                            <span class="font-mono text-xs font-semibold">{{ $payment->code }}</span>
+                                        @endmodule
+                                    </td>
+                                    <td class="text-right font-semibold tabular-nums whitespace-nowrap">₹{{ Money::format($payment->amount) }}</td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </div>
+
+            @module('sales_quotations', 'edit')
+                @php $paymentErrors = $errors->hasAny(['payment_amount', 'payment_mode', 'payment_ledger_id', 'payment_date', 'payment_reference']); @endphp
+                <form method="POST" action="{{ route('sales.quotations.payment', $quotation) }}">
+                    @csrf
+                    <dialog id="payment-dialog" class="m-auto w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-navy-950/50 backdrop:backdrop-blur-sm" @if ($paymentErrors) data-open-on-load @endif>
+                        <div class="border-b border-slate-200 bg-gradient-to-r from-emerald-50 to-white px-6 py-4">
+                            <h3 class="text-lg font-bold text-navy-900">Record payment received</h3>
+                            <p class="text-sm text-slate-500">{{ $quotation->number() }} · {{ $quotation->buyerName() }}</p>
+                        </div>
+                        <div class="max-h-[70vh] overflow-y-auto px-6 py-5">
+                            @include('sales.quotations._payment-fields', ['ask' => false, 'suggested' => $due > 0 ? $due : null])
+                        </div>
+                        <div class="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3">
+                            <button type="button" class="btn btn-secondary" data-dialog-close>Cancel</button>
+                            <button class="btn btn-primary">Save payment</button>
+                        </div>
+                    </dialog>
+                </form>
+            @endmodule
+        @endif
 
         <div class="grid gap-6 lg:grid-cols-2">
             <div class="card">
@@ -246,3 +329,48 @@
         <a href="{{ route('sales.quotations.index') }}" class="inline-block text-sm font-semibold text-brand-600 hover:underline">← Back to quotations</a>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+    // Payment popups (Mark Won and Record payment).
+    (() => {
+        document.querySelectorAll('[data-dialog-open]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const form = button.closest('form');
+                // Check the order details first, while they're still on screen.
+                if (form && form.matches('[data-won-form]') && !form.querySelector('[name="won_on"]').reportValidity()) return;
+                document.getElementById(button.dataset.dialogOpen).showModal();
+            });
+        });
+        document.querySelectorAll('dialog').forEach((dialog) => {
+            dialog.querySelectorAll('[data-dialog-close]').forEach((b) => b.addEventListener('click', () => dialog.close()));
+            if (dialog.hasAttribute('data-open-on-load')) dialog.showModal();
+        });
+
+        document.querySelectorAll('[data-payment-fields]').forEach((box) => {
+            const details = box.querySelector('[data-paid-details]');
+            const mode = box.querySelector('[data-payment-mode]');
+            const into = box.querySelector('[data-payment-into]');
+            const amount = box.querySelector('[name="payment_amount"]');
+
+            // "Yes, payment received" shows (and requires) the payment details.
+            const syncPaid = () => {
+                const choice = box.querySelector('[data-paid-choice]:checked');
+                const paid = !choice || choice.value === '1';
+                details.classList.toggle('hidden', !paid);
+                details.querySelectorAll('input, select').forEach((f) => { f.disabled = !paid; });
+                amount.required = paid;
+                if (paid && choice) amount.focus();
+            };
+            box.querySelectorAll('[data-paid-choice]').forEach((r) => r.addEventListener('change', syncPaid));
+
+            // Cash goes into the cash account; UPI, transfer, cheque and card into the bank.
+            mode.addEventListener('change', () => {
+                const target = mode.value === 'cash' ? box.dataset.cash : (box.dataset.bank || box.dataset.cash);
+                if (target) into.value = target;
+            });
+            syncPaid();
+        });
+    })();
+</script>
+@endpush

@@ -43,11 +43,9 @@
                     <tr>
                         <th>Serial no.</th>
                         <th>Neck</th>
-                        <th class="text-right">Size (mm)</th>
+                        <th class="text-right">Size Dia (mm)</th>
                         <th>Type</th>
                         <th class="text-right">Height (mm)</th>
-                        <th class="text-right">Inner dia</th>
-                        <th class="text-right">Outer dia</th>
                         <th class="text-center">Moulds</th>
                         <th class="text-center">Products</th>
                         <th>Status</th>
@@ -62,8 +60,6 @@
                             <td class="text-right tabular-nums">{{ $mm($neck->neck_size_mm) }}</td>
                             <td>{{ $neck->neck_type ?: '—' }}</td>
                             <td class="text-right tabular-nums">{{ $mm($neck->neck_height_mm) }}</td>
-                            <td class="text-right tabular-nums">{{ $mm($neck->inner_dia_mm) }}</td>
-                            <td class="text-right tabular-nums">{{ $mm($neck->outer_dia_mm) }}</td>
                             <td class="text-center tabular-nums">{{ $neck->moulds_count }}</td>
                             <td class="text-center tabular-nums">{{ $neck->products_count }}</td>
                             <td><span class="badge {{ $neck->statusTone() }}">{{ $neck->statusLabel() }}</span></td>
@@ -77,7 +73,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="11" class="py-12 text-center text-sm text-slate-500">No necks found.</td></tr>
+                        <tr><td colspan="9" class="py-12 text-center text-sm text-slate-500">No necks found.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

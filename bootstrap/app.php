@@ -15,7 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'super_admin' => \App\Http\Middleware\EnsureSuperAdmin::class,
             'module' => \App\Http\Middleware\EnsureModulePermission::class,
             'active' => \App\Http\Middleware\EnsureUserIsActive::class,
+            'staff' => \App\Http\Middleware\EnsureStaffSignedIn::class,
         ]);
+        // Meta posts WhatsApp messages here with no CSRF token; the request is checked by its signature instead.
+        $middleware->validateCsrfTokens(except: ['webhooks/*']);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })

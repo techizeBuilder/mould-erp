@@ -29,12 +29,13 @@
             </div>
             <dl class="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
                 <x-detail label="Machine type">{{ $machine->typeLabel() }}</x-detail>
+                <x-detail label="Machine category">{{ $machine->categoryLabel() }}</x-detail>
                 <x-detail label="Brand / manufacturer">{{ $machine->make }}</x-detail>
                 <x-detail label="Model number">{{ $machine->model_no }}</x-detail>
                 <x-detail label="Location">{{ $machine->location }}</x-detail>
                 <x-detail label="Tonnage">{{ $machine->tonnage ? \App\Support\Capacity::trim($machine->tonnage).' tonnes' : '' }}</x-detail>
                 <x-detail label="Cavities">{{ $machine->cavities }}</x-detail>
-                <x-detail label="Supported bottle size">{{ \App\Support\Capacity::range($machine->min_capacity_ml, $machine->max_capacity_ml) }}</x-detail>
+                <x-detail label="Supported volume size">{{ \App\Support\Capacity::range($machine->min_capacity_ml, $machine->max_capacity_ml) }}</x-detail>
                 <x-detail label="Added by">{{ $machine->creator?->name }}{{ $machine->creator ? ' · ' : '' }}{{ $machine->created_at?->format('d M Y') }}</x-detail>
                 @if ($machine->remarks)
                     <x-detail label="Remarks" class="sm:col-span-2 lg:col-span-4"><span class="whitespace-pre-line">{{ $machine->remarks }}</span></x-detail>
@@ -58,7 +59,7 @@
                                     <span class="font-semibold text-slate-800">{{ $mould->name }}</span>
                                 @endmodule
                                 @unless ($machine->supportsCapacity($mould->capacity_ml))
-                                    <div class="text-xs font-medium text-amber-700">Outside this machine's bottle size range</div>
+                                    <div class="text-xs font-medium text-amber-700">Outside this machine's volume size range</div>
                                 @endunless
                             </td>
                             <td>{{ $mould->typeLabel() ?? '—' }}</td>

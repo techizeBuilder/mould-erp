@@ -10,6 +10,7 @@ use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\User;
 use App\Support\BuyerScore;
+use App\Support\MaterialPlanner;
 use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +54,8 @@ class SalesOrderController extends Controller
     {
         return view('orders.sales.show', [
             'order' => $salesOrder->load(['customer', 'items.product', 'quotation', 'assignee:id,name', 'creator:id,name', 'decider:id,name', 'logs.user:id,name']),
+            'stockPlan' => in_array($salesOrder->status, MaterialPlanner::LIVE, true) ? MaterialPlanner::plan($salesOrder) : null,
+            'stockRequests' => \App\Models\PurchaseRequest::with('item')->where('sales_order_id', $salesOrder->id)->where('status', '!=', 'cancelled')->get(),
         ]);
     }
 
@@ -109,7 +112,12 @@ class SalesOrderController extends Controller
             return $order;
         });
 
-        return redirect()->route('orders.sales.show', $order)->with('success', "Sales order {$order->code} saved as a draft. Submit it when it's ready for approval.");
+        // Check stock and ask Purchase for any raw material the order will be short of.
+        $short = MaterialPlanner::summary(MaterialPlanner::sync($order, $request->user())['requests']);
+
+        return redirect()->route('orders.sales.show', $order)
+            ->with('success', "Sales order {$order->code} saved as a draft. Submit it when it's ready for approval.")
+            ->with('warning', $short);
     }
 
     public function edit(Request $request, SalesOrder $salesOrder)
@@ -143,7 +151,21 @@ class SalesOrderController extends Controller
             $this->syncItems($salesOrder, $request->input('items'));
         });
 
-        return redirect()->route('orders.sales.show', $salesOrder)->with('success', "Sales order {$salesOrder->code} updated.");
+        $short = MaterialPlanner::summary(MaterialPlanner::sync($salesOrder->fresh(), $request->user())['requests']);
+
+        return redirect()->route('orders.sales.show', $salesOrder)->with('success', "Sales order {$salesOrder->code} updated.")->with('warning', $short);
+    }
+
+    /** Checks stock again (e.g. for orders made before stock was tracked, or after stock changed). */
+    public function stockCheck(Request $request, SalesOrder $salesOrder)
+    {
+        if (! in_array($salesOrder->status, MaterialPlanner::LIVE, true)) {
+            return back()->with('error', 'Stock is only checked for open orders.');
+        }
+
+        $short = MaterialPlanner::summary(MaterialPlanner::sync($salesOrder, $request->user())['requests']);
+
+        return back()->with('success', $short ? null : 'Stock checked: enough stock or already on order for this order.')->with('warning', $short);
     }
 
     public function destroy(SalesOrder $salesOrder)
@@ -152,6 +174,7 @@ class SalesOrderController extends Controller
             return back()->with('error', 'Only a draft can be deleted. Cancel this order instead.');
         }
 
+        MaterialPlanner::release($salesOrder);
         $salesOrder->delete();
 
         return redirect()->route('orders.sales.index')->with('success', "Sales order {$salesOrder->code} deleted.");
@@ -177,6 +200,7 @@ class SalesOrderController extends Controller
 
         try {
             $salesOrder->cancel($request->user(), $data['reason']);
+            MaterialPlanner::release($salesOrder);
         } catch (DomainException $e) {
             return back()->with('error', $e->getMessage());
         }

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', $ledger->exists ? 'Edit Ledger' : 'Add Ledger')
-@section('breadcrumb', 'Accounts / Ledgers / '.($ledger->exists ? $ledger->code : 'Add'))
+@section('title', $ledger->exists ? 'Edit Account' : 'Add Account')
+@section('breadcrumb', 'Accounts / '.($ledger->exists ? $ledger->code : 'Add'))
 
 @use('App\Models\Ledger')
 
@@ -14,37 +14,37 @@
 
         @if ($ledger->isCustomerLedger())
             <div class="rounded border border-sky-200 border-l-4 border-l-sky-600 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-                This ledger belongs to a customer. Their name and contact details come from Customer Retention; only the opening balance, PAN, status and remarks are set here.
+                This account belongs to a customer. Their name and contact details come from Customer Retention; only the opening balance, PAN, status and remarks are set here.
             </div>
         @elseif ($ledger->isSystem())
             <div class="rounded border border-sky-200 border-l-4 border-l-sky-600 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-                This is a built-in ledger that vouchers post to, so its name and type can't change.
+                This is a built-in account that entries are saved to, so its name and type can't change.
             </div>
         @endif
 
         <div class="card">
-            <div class="card-header"><h2 class="card-title">Ledger</h2></div>
+            <div class="card-header"><h2 class="card-title">Account</h2></div>
             <div class="grid gap-5 p-5 md:grid-cols-3">
                 <div>
-                    <span class="form-label">Ledger code</span>
+                    <span class="form-label">Account code</span>
                     <div class="form-input bg-slate-50 font-mono text-slate-600">{{ $ledger->code ?? $nextCode }}</div>
                 </div>
                 <div class="md:col-span-2">
                     @if ($ledger->isLocked())
-                        <span class="form-label">Ledger name</span>
+                        <span class="form-label">Account name</span>
                         <div class="form-input bg-slate-50 text-slate-600">{{ $ledger->name }}</div>
                     @else
-                        <x-form.input name="name" label="Ledger name" :value="$ledger->name" required maxlength="255" placeholder="e.g. HDFC Current A/c, Electricity Charges, ABC Resins" />
+                        <x-form.input name="name" label="Account name" :value="$ledger->name" required maxlength="255" placeholder="e.g. HDFC Current A/c, Electricity Charges, ABC Resins" />
                     @endif
                 </div>
 
                 <div class="md:col-span-2">
                     @if ($ledger->isLocked())
-                        <span class="form-label">Ledger type</span>
+                        <span class="form-label">Account type</span>
                         <div class="form-input bg-slate-50 text-slate-600">{{ $ledger->groupLabel() }}</div>
                         <input type="hidden" id="ledger_group" value="{{ $ledger->ledger_group }}">
                     @else
-                        <label for="ledger_group" class="form-label">Ledger type <span class="text-red-600">*</span></label>
+                        <label for="ledger_group" class="form-label">What kind of account? <span class="text-red-600">*</span></label>
                         <select id="ledger_group" name="ledger_group" required class="form-input">
                             <option value="">— Select type —</option>
                             @foreach (Ledger::groupOptions() as $nature => $groups)
@@ -65,18 +65,18 @@
                 @endunless
 
                 <div>
-                    <label for="opening_balance" class="form-label">Opening balance (₹)</label>
+                    <label for="opening_balance" class="form-label">Balance when you started (₹)</label>
                     <div class="flex">
                         <input id="opening_balance" name="opening_balance" type="number" min="0" step="0.01" value="{{ old('opening_balance', (float) $ledger->opening_balance ?: null) }}" class="form-input rounded-r-none" placeholder="0">
-                        <select name="opening_type" aria-label="Debit or credit" class="form-input w-20 rounded-l-none border-l-0 bg-slate-50">
-                            <option value="dr" @selected(old('opening_type', $ledger->opening_type) === 'dr')>Dr</option>
-                            <option value="cr" @selected(old('opening_type', $ledger->opening_type) === 'cr')>Cr</option>
+                        <select name="opening_type" aria-label="Which way" class="form-input w-auto rounded-l-none border-l-0 bg-slate-50">
+                            <option value="dr" @selected(old('opening_type', $ledger->opening_type) === 'dr')>We have / are owed</option>
+                            <option value="cr" @selected(old('opening_type', $ledger->opening_type) === 'cr')>We owe</option>
                         </select>
                     </div>
                     @error('opening_balance') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div class="md:col-span-2">
-                    <p class="pt-7 text-xs text-slate-500">Balance when you start using this software. Dr = money with you or owed to you. Cr = money you owe.</p>
+                    <p class="pt-7 text-xs text-slate-500">{!! 'The amount on this account on the day you started using this software. <strong>We have / are owed</strong>: cash or bank money you had, or what a customer owed you. <strong>We owe</strong>: what you owed a supplier, a loan, or your capital.' !!}</p>
                 </div>
             </div>
         </div>

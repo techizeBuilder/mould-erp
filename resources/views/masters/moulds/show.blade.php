@@ -39,7 +39,22 @@
                     <x-detail label="Mould type">{{ $mould->typeLabel() ?? 'Not set — edit to choose' }}</x-detail>
                     <x-detail label="Shape">{{ $mould->shapeLabel() }}</x-detail>
                     <x-detail label="Bottle / jar volume">{{ \App\Support\Capacity::format($mould->capacity_ml) }}</x-detail>
-                    <x-detail label="Default neck">
+                    <x-detail label="Height">{{ $mould->height_mm ? \App\Support\Capacity::trim($mould->height_mm).' mm' : '' }}</x-detail>
+                    <x-detail label="Mould owner">
+                        <span class="badge {{ $mould->ownerTone() }}">{{ $mould->ownerTypeLabel() }}</span>
+                        @if ($mould->owner_type === 'client' && $mould->ownerCustomer)
+                            <div class="mt-1 font-semibold text-slate-800">{{ $mould->ownerCustomer->company_name }}</div>
+                            <div class="text-xs text-slate-500">{{ collect([$mould->ownerCustomer->phone, $mould->ownerCustomer->email])->filter()->join(' · ') }}</div>
+                        @elseif ($mould->owner_type === 'vendor' && $mould->ownerVendor)
+                            <div class="mt-1 font-semibold text-slate-800">{{ $mould->ownerVendor->name }}</div>
+                            <div class="text-xs text-slate-500">{{ collect([$mould->ownerVendor->phone, $mould->ownerVendor->email])->filter()->join(' · ') }}</div>
+                        @elseif ($mould->owner_type !== 'company')
+                            <div class="mt-1 text-xs font-medium text-amber-700">Not selected — edit to choose</div>
+                        @endif
+                    </x-detail>
+                    <x-detail label="Plate">{{ $mould->plateLabel() }}</x-detail>
+                    <x-detail label="Neck">
+                        @unless ($mould->neck)<span class="text-slate-700">Default Neck</span>@endunless
                         @if ($mould->neck)
                             @module('neck_master', 'view')
                                 <a href="{{ route('masters.necks.show', $mould->neck) }}" class="font-mono text-xs font-semibold text-brand-600 hover:underline">{{ $mould->neck->code }}</a>
@@ -51,7 +66,7 @@
                     <x-detail label="Neck size">{{ $mould->neck_size_mm ? \App\Support\Capacity::trim($mould->neck_size_mm).' mm' : '' }}</x-detail>
                     <x-detail label="Neck type">{{ $mould->neck_type }}</x-detail>
                     <x-detail label="Neck height">{{ $mould->neck_height_mm ? \App\Support\Capacity::trim($mould->neck_height_mm).' mm' : '' }}</x-detail>
-                    <x-detail label="Default weight">{{ $mould->weight_grams ? \App\Support\Capacity::trim($mould->weight_grams).' g' : '' }}</x-detail>
+                    <x-detail label="Weight">{{ $mould->weight_grams ? \App\Support\Capacity::trim($mould->weight_grams).' g' : '' }}</x-detail>
                     <x-detail label="Cavities">{{ $mould->cavities }}</x-detail>
                     <x-detail label="Storage location">{{ $mould->location }}</x-detail>
                     <x-detail label="Added by">{{ $mould->creator?->name }}{{ $mould->creator ? ' · ' : '' }}{{ $mould->created_at?->format('d M Y') }}</x-detail>
@@ -59,6 +74,97 @@
                         <x-detail label="Remarks" class="sm:col-span-2 lg:col-span-3"><span class="whitespace-pre-line">{{ $mould->remarks }}</span></x-detail>
                     @endif
                 </dl>
+            </div>
+        </div>
+
+        @php
+            $trim = fn ($v) => $v === null ? null : \App\Support\Capacity::trim($v);
+            $changingPlate = $errors->hasAny(['plate_id', 'new_plate_name', 'changed_on', 'weight_grams', 'cavities', 'plate_remarks']);
+        @endphp
+        <div class="card card-teal" id="plate">
+            <div class="card-header flex-wrap">
+                <div>
+                    <h2 class="card-title">Plate</h2>
+                    <p class="text-xs text-slate-500">Currently fitted: <span class="font-semibold text-slate-700">{{ $mould->plateLabel() }}</span>
+                        · {{ $mould->weight_grams ? $trim($mould->weight_grams).' g' : 'no weight' }} · {{ $mould->cavities }} cav</p>
+                </div>
+                @module('mould_master', 'edit')
+                    <button type="button" class="btn btn-primary" data-toggle="plate-form"><x-icon name="pencil" class="h-4 w-4" /> Change plate</button>
+                @endmodule
+            </div>
+
+            @module('mould_master', 'edit')
+                <form method="POST" action="{{ route('masters.moulds.plate', $mould) }}" id="plate-form" class="{{ $changingPlate ? '' : 'hidden' }} border-b border-slate-200 bg-slate-50/60 p-5" data-plate-form>
+                    @csrf
+                    <div class="grid gap-5 md:grid-cols-3">
+                        <x-plate-select :value="old('plate_id', '')" :exclude="$mould->plate_id" :mould-type="$mould->mould_type"
+                                        weight-input="plate_weight" cavity-input="plate_cavities" label="New plate *" />
+                        <div>
+                            <label for="changed_on" class="form-label">Date of change <span class="text-red-600">*</span></label>
+                            <input id="changed_on" name="changed_on" type="date" value="{{ old('changed_on', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required class="form-input">
+                            @error('changed_on') <p class="form-error">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="hidden md:block"></div>
+
+                        <div>
+                            <label for="plate_weight" class="form-label">Weight</label>
+                            <div class="relative">
+                                <input id="plate_weight" name="weight_grams" type="number" step="0.01" min="0" value="{{ old('weight_grams', $trim($mould->weight_grams)) }}" class="form-input pr-10">
+                                <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-slate-400">g</span>
+                            </div>
+                            @error('weight_grams') <p class="form-error">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label for="plate_cavities" class="form-label">No. of cavities <span class="text-red-600">*</span></label>
+                            <input id="plate_cavities" name="cavities" type="number" min="1" max="1000" value="{{ old('cavities', $mould->cavities) }}" required class="form-input">
+                            @error('cavities') <p class="form-error">{{ $message }}</p> @enderror
+                        </div>
+                        <p class="self-end pb-2 text-xs text-slate-500">Filled from the popup when you pick a plate; you can still adjust them.</p>
+
+                        <div class="md:col-span-3">
+                            <label for="plate_remarks" class="form-label">Remarks</label>
+                            <input id="plate_remarks" name="plate_remarks" value="{{ old('plate_remarks') }}" maxlength="1000" class="form-input" placeholder="Reason for the change, who fitted it, etc.">
+                            @error('plate_remarks') <p class="form-error">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+                    <p class="mt-4 text-xs text-slate-500">The mould's name follows the new weight and cavities. Existing products keep their own weight.</p>
+                    <div class="mt-4 flex justify-end gap-2">
+                        <button type="button" class="btn btn-secondary" data-toggle="plate-form">Cancel</button>
+                        <button class="btn btn-primary">Save plate change</button>
+                    </div>
+                </form>
+            @endmodule
+
+            <div class="overflow-x-auto">
+                <table class="table-classic">
+                    <thead><tr><th>Date</th><th>Plate</th><th>Weight</th><th class="text-center">Cavities</th><th>Remarks</th><th>Changed by</th></tr></thead>
+                    <tbody>
+                    @forelse ($mould->plateChanges as $change)
+                        <tr>
+                            <td class="whitespace-nowrap">{{ $change->changed_on->format('d M Y') }}</td>
+                            <td class="whitespace-nowrap"><span class="text-slate-500">{{ $change->old_plate ?: 'Default Plate' }}</span> → <span class="font-semibold text-slate-800">{{ $change->new_plate ?: 'Default Plate' }}</span></td>
+                            <td class="whitespace-nowrap tabular-nums">
+                                @if ((string) $change->old_weight_grams === (string) $change->new_weight_grams)
+                                    {{ $change->new_weight_grams ? $trim($change->new_weight_grams).' g' : '—' }} <span class="text-xs text-slate-400">(same)</span>
+                                @else
+                                    <span class="text-slate-500">{{ $change->old_weight_grams ? $trim($change->old_weight_grams).' g' : '—' }}</span> → <span class="font-semibold text-slate-800">{{ $trim($change->new_weight_grams) }} g</span>
+                                @endif
+                            </td>
+                            <td class="text-center whitespace-nowrap tabular-nums">
+                                @if ($change->old_cavities === $change->new_cavities)
+                                    {{ $change->new_cavities }} <span class="text-xs text-slate-400">(same)</span>
+                                @else
+                                    <span class="text-slate-500">{{ $change->old_cavities ?? '—' }}</span> → <span class="font-semibold text-slate-800">{{ $change->new_cavities }}</span>
+                                @endif
+                            </td>
+                            <td class="text-slate-600">{{ $change->remarks }}</td>
+                            <td class="whitespace-nowrap text-slate-600">{{ $change->changer?->name }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="py-6 text-center text-slate-500">No plate changes recorded yet.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
             </div>
         </div>
 

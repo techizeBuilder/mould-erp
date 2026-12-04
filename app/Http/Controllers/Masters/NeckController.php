@@ -84,7 +84,7 @@ class NeckController extends Controller
             return $request->validate($rules);
         }
 
-        $data = $request->validate($rules + $this->neckSpecRules(), [], $this->neckSpecAttributes());
+        $data = $this->resolveNeckType($request->validate($rules + $this->neckSpecRules(), $this->neckSpecMessages(), $this->neckSpecAttributes()));
 
         $twin = Neck::findMatching($data, $neck?->id);
         if ($twin) {

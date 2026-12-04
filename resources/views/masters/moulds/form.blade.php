@@ -10,7 +10,7 @@
         'meta' => collect([$m->make, \App\Support\Capacity::range($m->min_capacity_ml, $m->max_capacity_ml)])->filter()->join(' · '),
         'kind' => $m->machine_type,
         'badge' => $m->typeLabel(),
-        'badgeTone' => match ($m->machine_type) { 'preform' => 'bg-sky-50 text-sky-700', 'blow' => 'bg-violet-50 text-violet-700', default => 'bg-slate-100 text-slate-600' },
+        'badgeTone' => \App\Models\Mould::typeToneFor($m->machine_type),
     ])->all();
 @endphp
 
@@ -22,6 +22,7 @@
         <div class="card">
             <div class="card-header"><h2 class="card-title">Mould details</h2></div>
             <div class="grid gap-5 p-5 md:grid-cols-3">
+                @php $section = 'md:col-span-3 flex items-center gap-3 pt-1 text-[11px] font-bold tracking-[0.12em] text-navy-700 uppercase'; @endphp
                 <div>
                     <span class="form-label">Mould serial no.</span>
                     <div class="form-input bg-slate-50 font-mono text-slate-600">{{ $mould->code ?? $nextCode }}</div>
@@ -30,9 +31,10 @@
                 <div class="md:col-span-2">
                     <span class="form-label">Mould name <span class="text-red-600">*</span></span>
                     <div class="form-input bg-slate-50 font-semibold text-slate-800" data-mould-name>{{ $mould->name ?: '—' }}</div>
-                    <p class="mt-1 text-xs text-slate-500">Generated automatically from type, volume, shape, neck, weight and cavities, so each mould is identified by its name. Identical specs get a #2, #3… suffix.</p>
+                    <p class="mt-1 text-xs text-slate-500">Generated automatically from type, volume, shape, neck, weight and cavities. Identical specs get a #2, #3… suffix.</p>
                 </div>
 
+                <div class="{{ $section }}">Specifications <span class="h-px flex-1 bg-slate-200"></span></div>
                 <div>
                     <label for="mould_type" class="form-label">Mould type <span class="text-red-600">*</span></label>
                     <select id="mould_type" name="mould_type" required class="form-input">
@@ -41,24 +43,42 @@
                             <option value="{{ $value }}" @selected(old('mould_type', $mould->mould_type) === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
-                    <p class="mt-1 text-xs text-slate-500">Preform mould makes the preform; blow mould gives the final bottle/jar shape.</p>
+                    <p class="mt-1 text-xs text-slate-500">Preform mould makes the preform; blow mould gives the final bottle/jar shape; injection mould makes caps and handles.</p>
                     @error('mould_type') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <x-shape-select label="Bottle / jar shape" :value="$mould->shape" />
                 <x-capacity-input name="capacity" label="Bottle / jar volume" :ml="$mould->capacity_ml" placeholder="e.g. 500" />
 
-                <x-neck-select class="md:col-span-2" label="Default neck" :value="$mould->neck_id" hint="From Neck Master. Products start with this neck, and can use another one if a client asks." />
+                <x-neck-select class="md:col-span-2" label="Select Neck" empty-label="Default Neck" :value="$mould->neck_id" hint="Keep “Default Neck” for the neck that comes with the mould, or pick one from Neck Master." />
                 <div>
-                    <label for="weight_grams" class="form-label">Default weight (grams)</label>
-                    <input id="weight_grams" name="weight_grams" type="number" step="0.01" min="0" value="{{ old('weight_grams', $mould->weight_grams !== null ? \App\Support\Capacity::trim($mould->weight_grams) : null) }}" class="form-input" placeholder="e.g. 18">
-                    <p class="mt-1 text-xs text-slate-500">Gram weight products start with. Changing it doesn't alter existing products.</p>
-                    @error('weight_grams') <p class="form-error">{{ $message }}</p> @enderror
+                    <label for="height_mm" class="form-label">Height</label>
+                    <div class="relative">
+                        <input id="height_mm" name="height_mm" type="number" step="0.01" min="0" value="{{ old('height_mm', $mould->height_mm !== null ? \App\Support\Capacity::trim($mould->height_mm) : null) }}" class="form-input pr-12" placeholder="e.g. 210">
+                        <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-slate-400">mm</span>
+                    </div>
+                    @error('height_mm') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
-                <div>
-                    <label for="cavities" class="form-label">No. of cavities <span class="text-red-600">*</span></label>
-                    <input id="cavities" name="cavities" type="number" min="1" max="1000" value="{{ old('cavities', $mould->cavities) }}" required class="form-input">
-                    @error('cavities') <p class="form-error">{{ $message }}</p> @enderror
+
+                <div class="{{ $section }}">Plate, weight &amp; cavities <span class="h-px flex-1 bg-slate-200"></span></div>
+                <div class="grid gap-5 rounded-xl border border-teal-200 bg-teal-50/40 p-4 md:col-span-3 md:grid-cols-3">
+                    <x-plate-select :value="$mould->plate_id" type-input="mould_type" label="Plate" />
+                    <div>
+                        <label for="weight_grams" class="form-label">Weight</label>
+                        <div class="relative">
+                            <input id="weight_grams" name="weight_grams" type="number" step="0.01" min="0" value="{{ old('weight_grams', $mould->weight_grams !== null ? \App\Support\Capacity::trim($mould->weight_grams) : null) }}" class="form-input pr-10" placeholder="e.g. 18">
+                            <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-slate-400">g</span>
+                        </div>
+                        <p class="mt-1 text-xs text-slate-500">Products start with this weight; existing products keep theirs.</p>
+                        @error('weight_grams') <p class="form-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="cavities" class="form-label">No. of cavities <span class="text-red-600">*</span></label>
+                        <input id="cavities" name="cavities" type="number" min="1" max="1000" value="{{ old('cavities', $mould->cavities) }}" required class="form-input">
+                        @error('cavities') <p class="form-error">{{ $message }}</p> @enderror
+                    </div>
                 </div>
+
+                <div class="{{ $section }}">Status &amp; storage <span class="h-px flex-1 bg-slate-200"></span></div>
                 <div>
                     <label for="status" class="form-label">Status <span class="text-red-600">*</span></label>
                     <select id="status" name="status" required class="form-input">
@@ -68,19 +88,62 @@
                     </select>
                     @error('status') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
-
                 <div>
                     <label for="location" class="form-label">Storage location</label>
                     <input id="location" name="location" value="{{ old('location', $mould->location) }}" maxlength="100" class="form-input" placeholder="e.g. Mould rack A-3">
                     <p class="mt-1 text-xs text-slate-500">Where the operator collects it from.</p>
                     @error('location') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
-                <x-image-input label="Mould image" :url="$mould->imageUrl()" class="md:col-span-2" />
+                <x-image-input label="Mould image" :url="$mould->imageUrl()" />
 
                 <div class="md:col-span-3">
                     <label for="remarks" class="form-label">Remarks</label>
                     <textarea id="remarks" name="remarks" rows="3" maxlength="2000" class="form-input">{{ old('remarks', $mould->remarks) }}</textarea>
                     @error('remarks') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+            </div>
+        </div>
+
+        @php $ownerType = old('owner_type', $mould->owner_type ?? 'company'); @endphp
+        <div class="card card-indigo" data-owner-box>
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Mould owner</h2>
+                    <p class="text-xs text-slate-500">Who the mould belongs to.</p>
+                </div>
+            </div>
+            <div class="space-y-4 p-5">
+                <div class="grid gap-3 sm:grid-cols-3">
+                    @foreach (\App\Models\Mould::OWNER_TYPES as $value => $label)
+                        <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-300 px-3.5 py-3 text-sm font-semibold text-slate-700 transition hover:border-brand-400 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-700 has-[:checked]:ring-2 has-[:checked]:ring-brand-100">
+                            <input type="radio" name="owner_type" value="{{ $value }}" class="h-4 w-4 accent-brand-600" @checked($ownerType === $value)>
+                            <x-icon :name="['company' => 'home', 'client' => 'user', 'vendor' => 'tag'][$value]" class="h-4 w-4 opacity-70" />
+                            {{ $label }}
+                        </label>
+                    @endforeach
+                </div>
+                @error('owner_type') <p class="form-error">{{ $message }}</p> @enderror
+
+                @php
+                    $client = old('owner_customer_id') ? \App\Models\Customer::find(old('owner_customer_id')) : $mould->ownerCustomer;
+                    $vendor = old('owner_ledger_id') ? \App\Models\Ledger::find(old('owner_ledger_id')) : $mould->ownerVendor;
+                @endphp
+                <div data-owner-panel="client" class="{{ $ownerType === 'client' ? '' : 'hidden' }} max-w-xl">
+                    <x-search-picker name="owner_customer_id" :url="route('masters.moulds.owner-search', ['type' => 'client'])"
+                                     label="Client <span class='text-red-600'>*</span>" placeholder="Search by mobile number or email"
+                                     :value="$client?->id" :title="$client?->company_name"
+                                     :meta="$client ? collect([$client->code, $client->contact_person, $client->phone, $client->email])->filter()->join(' · ') : null"
+                                     :disabled="$ownerType !== 'client'" empty="No client matches. Add the client in Sales & CRM first." />
+                    @error('owner_customer_id') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+                <div data-owner-panel="vendor" class="{{ $ownerType === 'vendor' ? '' : 'hidden' }} max-w-xl">
+                    <x-search-picker name="owner_ledger_id" :url="route('masters.moulds.owner-search', ['type' => 'vendor'])"
+                                     label="Vendor rented from <span class='text-red-600'>*</span>" placeholder="Search vendor by name, mobile or email"
+                                     :value="$vendor?->id" :title="$vendor?->name"
+                                     :meta="$vendor ? collect([$vendor->code, $vendor->contact_person, $vendor->phone, $vendor->email])->filter()->join(' · ') : null"
+                                     :disabled="$ownerType !== 'vendor'" empty="No vendor matches. Vendors are the Suppliers accounts in Accounts." />
+                    <p class="mt-1 text-xs text-slate-500">From the Suppliers accounts in Accounts.</p>
+                    @error('owner_ledger_id') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
             </div>
         </div>
@@ -138,6 +201,21 @@
         form.addEventListener('input', render);
         form.addEventListener('change', render);
         render();
+    })();
+
+    // Mould owner: show the client / vendor picker for the chosen owner, and only post that one.
+    (() => {
+        const box = document.querySelector('[data-owner-box]');
+        const sync = () => {
+            const type = box.querySelector('input[name="owner_type"]:checked')?.value;
+            box.querySelectorAll('[data-owner-panel]').forEach((panel) => {
+                const on = panel.dataset.ownerPanel === type;
+                panel.classList.toggle('hidden', !on);
+                panel.querySelector('[data-picker-value]').disabled = !on;
+            });
+        };
+        box.addEventListener('change', sync);
+        sync();
     })();
 </script>
 @endpush

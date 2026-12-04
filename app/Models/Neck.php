@@ -27,18 +27,25 @@ class Neck extends Model
         'inactive' => 'Inactive',
     ];
 
-    /** The parameters that make a neck what it is. */
-    public const SPEC_FIELDS = ['neck_size_mm', 'neck_type', 'neck_height_mm', 'inner_dia_mm', 'outer_dia_mm'];
+    /** Standard neck types offered in the dropdown; "Other" lets any other type be typed. */
+    public const TYPES = ['Short Neck', 'Long Neck', 'Pet Cap'];
 
-    protected $fillable = ['neck_size_mm', 'neck_type', 'neck_height_mm', 'inner_dia_mm', 'outer_dia_mm', 'status', 'remarks'];
+    /** Form value meaning "Other – type a new neck type". */
+    public const OTHER = '__other';
+
+    /**
+     * The parameters that make a neck what it is. (Inner / outer diameter are no longer used;
+     * their old values stay in the table but no longer count.)
+     */
+    public const SPEC_FIELDS = ['neck_size_mm', 'neck_type', 'neck_height_mm'];
+
+    protected $fillable = ['neck_size_mm', 'neck_type', 'neck_height_mm', 'status', 'remarks'];
 
     protected function casts(): array
     {
         return [
             'neck_size_mm' => 'decimal:2',
             'neck_height_mm' => 'decimal:2',
-            'inner_dia_mm' => 'decimal:2',
-            'outer_dia_mm' => 'decimal:2',
         ];
     }
 
@@ -57,7 +64,7 @@ class Neck extends Model
         return self::composeName($this->only(self::SPEC_FIELDS)) ?: 'Neck';
     }
 
-    /** e.g. "28 mm PCO 1881 – H 21 mm – ID 21.7 mm – OD 27.4 mm". Mirrored by the preview in masters/necks/form. */
+    /** e.g. "28 mm Short Neck – H 21 mm". Mirrored by the preview in masters/necks/form. */
     public static function composeName(array $p): string
     {
         $num = fn ($key) => (float) ($p[$key] ?? 0) > 0 ? Capacity::trim($p[$key]).' mm' : null;
@@ -65,9 +72,34 @@ class Neck extends Model
         return collect([
             collect([$num('neck_size_mm'), trim((string) ($p['neck_type'] ?? '')) ?: null])->filter()->join(' '),
             ($v = $num('neck_height_mm')) ? "H $v" : null,
-            ($v = $num('inner_dia_mm')) ? "ID $v" : null,
-            ($v = $num('outer_dia_mm')) ? "OD $v" : null,
         ])->filter()->join(' – ');
+    }
+
+    /** The standard types, then other types already in use (so earlier necks keep theirs). */
+    public static function typeOptions(): array
+    {
+        $standard = array_map('strtolower', self::TYPES);
+        $used = self::whereNotNull('neck_type')->where('neck_type', '!=', '')->distinct()->orderBy('neck_type')->pluck('neck_type')
+            ->reject(fn ($type) => in_array(strtolower($type), $standard, true));
+
+        return array_values(array_merge(self::TYPES, $used->all()));
+    }
+
+    /** A typed type that matches a known one (any case / spacing) uses that one's spelling. */
+    public static function normalizeType(?string $type): ?string
+    {
+        $type = preg_replace('/\s+/', ' ', trim((string) $type));
+        if ($type === '') {
+            return null;
+        }
+
+        foreach (self::typeOptions() as $known) {
+            if (strcasecmp($known, $type) === 0) {
+                return $known;
+            }
+        }
+
+        return $type;
     }
 
     /** The neck with exactly these parameters, if there is one. */

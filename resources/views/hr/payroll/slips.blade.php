@@ -38,7 +38,7 @@
                 {{-- Header --}}
                 <div class="flex items-start justify-between gap-4 border-b-2 border-navy-900 pb-3">
                     <div class="flex items-center gap-3">
-                        <img src="{{ asset('storage/logo.png') }}" alt="" class="h-14 w-14 object-contain" onerror="this.remove()">
+                        <img src="{{ \App\Support\Settings::logoUrl() }}" alt="" class="h-14 w-14 object-contain" onerror="this.remove()">
                         <div>
                             <div class="text-xl font-bold text-navy-900">{{ $company['name'] }}</div>
                             @if ($company['address'])<div class="text-xs whitespace-pre-line text-slate-600">{{ $company['address'] }}</div>@endif

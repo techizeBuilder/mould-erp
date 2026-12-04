@@ -34,6 +34,7 @@
                 @endif
                 @module('hr_attendance', 'view')
                     <a href="{{ route('hr.attendance.register', ['month' => $date->format('Y-m')]) }}" class="btn btn-secondary btn-sm"><x-icon name="calendar" class="h-4 w-4" /> Muster roll</a>
+                    <a href="{{ route('hr.attendance.qr') }}" class="btn btn-secondary btn-sm"><x-icon name="key" class="h-4 w-4" /> QR attendance</a>
                 @endmodule
             </div>
         </div>

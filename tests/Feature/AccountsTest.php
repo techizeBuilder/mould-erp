@@ -47,6 +47,12 @@ class AccountsTest extends TestCase
     /** Saves a voucher through the real form, returning it. */
     protected function voucher(string $type, array $data): Voucher
     {
+        // A bill's amount before GST is now the total of its items: post it as one line.
+        if (in_array($type, ['sales', 'purchase'], true) && isset($data['taxable_amount'])) {
+            $data += ['bill_for' => 'other', 'items' => [['description' => 'Goods', 'quantity' => 1, 'unit' => 'nos', 'rate' => $data['taxable_amount']]]];
+            unset($data['taxable_amount']);
+        }
+
         $this->post('/accounts/vouchers', $data + ['type' => $type, 'voucher_date' => '2026-11-01'])->assertSessionHasNoErrors()->assertRedirect();
 
         return Voucher::latest('id')->first();
@@ -57,6 +63,14 @@ class AccountsTest extends TestCase
         $line = $voucher->lines()->where('ledger_id', $ledger->id)->sole();
 
         return [(float) $line->debit, (float) $line->credit];
+    }
+
+    /** Later tables that reference ledgers / vouchers, dropped so the accounts migration can be rolled back on its own. */
+    protected function dropTablesBuiltOnAccounts(): void
+    {
+        \Illuminate\Support\Facades\Schema::dropIfExists('collection_otps');
+        \Illuminate\Support\Facades\Schema::dropIfExists('bill_uploads');
+        \Illuminate\Support\Facades\Schema::dropIfExists('voucher_items');
     }
 
     protected function balance(Ledger $ledger): float
@@ -83,6 +97,7 @@ class AccountsTest extends TestCase
         $migration = require database_path('migrations/2026_11_07_000002_create_accounts_tables.php');
         $user = User::factory()->create();
 
+        $this->dropTablesBuiltOnAccounts();
         $migration->down();
         DB::table('user_permissions')->insert(['user_id' => $user->id, 'module' => 'accounts', 'can_show' => 1, 'can_view' => 1, 'can_create' => 0, 'can_edit' => 1, 'can_delete' => 0]);
         $migration->up();
@@ -96,6 +111,7 @@ class AccountsTest extends TestCase
     public function test_migration_gives_existing_customers_a_ledger_without_clashing_names(): void
     {
         $migration = require database_path('migrations/2026_11_07_000002_create_accounts_tables.php');
+        $this->dropTablesBuiltOnAccounts();
         $migration->down();
         $now = now();
         DB::table('customers')->insert([

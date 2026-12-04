@@ -28,13 +28,13 @@
             </div>
             <div class="overflow-x-auto">
                 <table class="table-classic">
-                    <thead><tr><th>Product required</th><th class="text-right">Quantity</th><th class="text-right">Target price</th></tr></thead>
+                    <thead><tr><th>Product required</th><th class="text-right">Quantity</th>@if ($hasTarget = $lead->items->whereNotNull('target_price')->isNotEmpty())<th class="text-right">Target price</th>@endif</tr></thead>
                     <tbody>
                     @foreach ($lead->items as $line)
                         <tr>
                             <td>@include('sales._line-spec', ['line' => $line])</td>
                             <td class="text-right whitespace-nowrap tabular-nums">{{ Money::format($line->quantity, 0) }} <span class="text-xs text-slate-500">{{ $line->qtyBasisLabel() }}</span></td>
-                            <td class="text-right tabular-nums whitespace-nowrap">{{ $line->target_price !== null ? '₹'.Money::format($line->target_price, 3) : '—' }}</td>
+                            @if ($hasTarget)<td class="text-right tabular-nums whitespace-nowrap">{{ $line->target_price !== null ? '₹'.Money::format($line->target_price, 3) : '—' }}</td>@endif
                         </tr>
                     @endforeach
                     </tbody>

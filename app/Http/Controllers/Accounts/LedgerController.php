@@ -99,7 +99,7 @@ class LedgerController extends Controller
         $ledger->created_by = $request->user()->id;
         $ledger->save();
 
-        return redirect()->route('accounts.ledgers.show', $ledger)->with('success', "Ledger \"{$ledger->code} – {$ledger->name}\" created.");
+        return redirect()->route('accounts.ledgers.show', $ledger)->with('success', "Account \"{$ledger->code} – {$ledger->name}\" created.");
     }
 
     public function edit(Ledger $ledger)
@@ -120,7 +120,7 @@ class LedgerController extends Controller
 
         $ledger->update($data);
 
-        return redirect()->route('accounts.ledgers.show', $ledger)->with('success', "Ledger \"{$ledger->code}\" updated.");
+        return redirect()->route('accounts.ledgers.show', $ledger)->with('success', "Account \"{$ledger->code}\" updated.");
     }
 
     public function destroy(Ledger $ledger)
@@ -131,12 +131,12 @@ class LedgerController extends Controller
                 : "\"{$ledger->name}\" belongs to a customer. Set the ledger to Inactive instead.");
         }
         if ($ledger->lines()->exists()) {
-            return back()->with('error', "\"{$ledger->name}\" has vouchers, so it can't be deleted. Set it to Inactive instead.");
+            return back()->with('error', "\"{$ledger->name}\" has money entries, so it can't be deleted. Set it to Inactive instead.");
         }
 
         $ledger->delete();
 
-        return redirect()->route('accounts.ledgers.index')->with('success', "Ledger \"{$ledger->code}\" deleted.");
+        return redirect()->route('accounts.ledgers.index')->with('success', "Account \"{$ledger->code}\" deleted.");
     }
 
     protected function validated(Request $request, ?Ledger $ledger = null): array
@@ -161,7 +161,7 @@ class LedgerController extends Controller
             'status' => ['required', Rule::in(array_keys(Ledger::STATUSES))],
             'remarks' => ['nullable', 'string', 'max:2000'],
         ], [
-            'name.unique' => 'A ledger with this name already exists.',
+            'name.unique' => 'An account with this name already exists.',
             'gstin.regex' => 'GSTIN must look like 27ABCDE1234F1Z5.',
             'pan.regex' => 'PAN must look like ABCDE1234F.',
             'ifsc.regex' => 'IFSC must look like SBIN0001234.',

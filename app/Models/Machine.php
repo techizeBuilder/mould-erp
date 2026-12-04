@@ -17,6 +17,7 @@ class Machine extends Model
     public const TYPES = [
         'preform' => 'Preform',
         'blow' => 'Blow Moulding',
+        'injection' => 'Injection Moulding',
         'other' => 'Other',
     ];
 
@@ -24,23 +25,72 @@ class Machine extends Model
     public const NAME_TYPES = [
         'preform' => 'Preform Machine',
         'blow' => 'Blow Moulding Machine',
+        'injection' => 'Injection Moulding Machine',
         'other' => 'Machine',
+    ];
+
+    /** How the machine is operated. */
+    public const CATEGORIES = [
+        'automatic' => 'Automatic',
+        'semi_automatic' => 'Semi Automatic',
+        'manual' => 'Manual',
     ];
 
     public const STATUSES = [
         'active' => 'Active',
+        'paused' => 'Paused',
         'maintenance' => 'Under Maintenance',
         'inactive' => 'Inactive',
     ];
 
+    /** How a machine on the production floor is shown. */
+    public const FLOOR_STATUSES = [
+        'active' => 'Running',
+        'paused' => 'Paused',
+        'maintenance' => 'Under Maintenance',
+    ];
+
     protected $fillable = [
-        'name', 'machine_type', 'make', 'model_no', 'tonnage', 'cavities',
+        'name', 'machine_type', 'machine_category', 'make', 'model_no', 'tonnage', 'cavities',
         'min_capacity_ml', 'max_capacity_ml', 'location', 'status', 'remarks',
     ];
+
+    public function productionEntries(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ProductionEntry::class);
+    }
+
+    /** The shift sheets this machine is on (null shift = the single Day sheet when no shifts are set up). */
+    public function sheetShiftIds(): \Illuminate\Support\Collection
+    {
+        return \Illuminate\Support\Facades\DB::table('production_shift_machines')->where('machine_id', $this->id)->pluck('shift_id');
+    }
+
+    public function stoppages(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(MachineStoppage::class);
+    }
+
+    public function floorStatusLabel(): string
+    {
+        return self::FLOOR_STATUSES[$this->status] ?? $this->statusLabel();
+    }
+
+    public function floorStatusTone(): string
+    {
+        return match ($this->status) {
+            'active' => 'bg-emerald-100 text-emerald-800',
+            'paused' => 'bg-amber-100 text-amber-800',
+            'maintenance' => 'bg-red-100 text-red-800',
+            default => 'bg-slate-100 text-slate-600',
+        };
+    }
 
     protected function casts(): array
     {
         return [
+            'in_production' => 'boolean',
+            'ideal_rate' => 'decimal:2',
             'tonnage' => 'decimal:2',
             'cavities' => 'integer',
             'min_capacity_ml' => 'decimal:2',
@@ -83,6 +133,11 @@ class Machine extends Model
     public function typeLabel(): ?string
     {
         return self::TYPES[$this->machine_type] ?? null;
+    }
+
+    public function categoryLabel(): ?string
+    {
+        return self::CATEGORIES[$this->machine_category] ?? null;
     }
 
     /** Whether a bottle of $ml fits the machine's supported size range (unknown range = fits). */

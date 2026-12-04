@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Ledgers')
-@section('breadcrumb', 'Accounts / Ledgers')
+@section('title', 'Accounts')
+@section('breadcrumb', 'Accounts / All accounts')
 
 @use('App\Models\Ledger')
 @use('App\Support\Money')
@@ -10,17 +10,17 @@
 @section('content')
     @module('accounts_ledgers', 'view')
         <div class="mb-6 grid gap-4 sm:grid-cols-3">
-            @include('sales._stat', ['label' => 'Cash & bank balance', 'value' => '₹'.VoucherLines::drCr($stats['money'])])
-            @include('sales._stat', ['label' => 'Receivable from customers', 'value' => '₹'.VoucherLines::drCr($stats['receivable']), 'tone' => 'text-emerald-700', 'href' => route('accounts.ledgers.index', ['group' => 'debtors'])])
-            @include('sales._stat', ['label' => 'Payable to suppliers', 'value' => '₹'.VoucherLines::drCr(-$stats['payable']), 'tone' => 'text-amber-700', 'href' => route('accounts.ledgers.index', ['group' => 'creditors'])])
+            @include('sales._stat', ['label' => 'Money you have (cash & bank)', 'value' => '₹'.Money::format($stats['money'])])
+            @include('sales._stat', ['label' => 'Customers owe you', 'value' => '₹'.Money::format(max($stats['receivable'], 0)), 'tone' => 'text-amber-700', 'href' => route('accounts.ledgers.index', ['group' => 'debtors'])])
+            @include('sales._stat', ['label' => 'You owe suppliers', 'value' => '₹'.Money::format(max(-$stats['payable'], 0)), 'tone' => 'text-red-700', 'href' => route('accounts.ledgers.index', ['group' => 'creditors'])])
         </div>
     @endmodule
 
     <div class="card">
         <div class="card-header flex-wrap">
-            <h2 class="card-title">Ledgers @module('accounts_ledgers', 'view')<span class="ml-1 text-sm font-normal text-slate-500">({{ $ledgers->total() }})</span>@endmodule</h2>
+            <h2 class="card-title">Accounts @module('accounts_ledgers', 'view')<span class="ml-1 text-sm font-normal text-slate-500">({{ $ledgers->total() }})</span>@endmodule</h2>
             @module('accounts_ledgers', 'create')
-                <a href="{{ route('accounts.ledgers.create') }}" class="btn btn-primary"><x-icon name="plus" class="h-4 w-4" /> Add Ledger</a>
+                <a href="{{ route('accounts.ledgers.create') }}" class="btn btn-primary"><x-icon name="plus" class="h-4 w-4" /> Add Account</a>
             @endmodule
         </div>
 
@@ -32,8 +32,8 @@
                         <input name="search" value="{{ request('search') }}" class="form-input pl-9" placeholder="Search code, name, phone or GSTIN">
                     </div>
                 </div>
-                <select name="group" class="form-input w-auto max-w-64" aria-label="Ledger type">
-                    <option value="">All ledger types</option>
+                <select name="group" class="form-input w-auto max-w-64" aria-label="Account type">
+                    <option value="">All account types</option>
                     @foreach (Ledger::groupOptions() as $nature => $groups)
                         <optgroup label="{{ $nature }}">
                             @foreach ($groups as $value => $label)
@@ -58,9 +58,9 @@
                     <thead>
                     <tr>
                         <th>Code</th>
-                        <th>Ledger</th>
+                        <th>Account</th>
                         <th>Type</th>
-                        <th class="text-right">Balance (₹)</th>
+                        <th class="text-right">Where it stands</th>
                         <th class="text-right">Actions</th>
                     </tr>
                     </thead>
@@ -73,7 +73,7 @@
                                 @if ($ledger->phone)<div class="text-xs text-slate-500">{{ $ledger->phone }}</div>@endif
                             </td>
                             <td>{{ $ledger->groupLabel() }}</td>
-                            <td class="text-right font-semibold tabular-nums whitespace-nowrap">{{ VoucherLines::drCr($ledger->closing()) }}</td>
+                            <td class="text-right font-semibold whitespace-nowrap {{ $ledger->balanceTone($ledger->closing()) }}">{{ $ledger->balanceText($ledger->closing()) }}</td>
                             <td>
                                 <div class="flex justify-end gap-1.5">
                                     <a href="{{ route('accounts.ledgers.show', $ledger) }}" class="btn btn-secondary btn-sm" title="Statement"><x-icon name="eye" class="h-4 w-4" /></a>
@@ -84,7 +84,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="py-12 text-center text-sm text-slate-500">No ledgers found.</td></tr>
+                        <tr><td colspan="5" class="py-12 text-center text-sm text-slate-500">No accounts found.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

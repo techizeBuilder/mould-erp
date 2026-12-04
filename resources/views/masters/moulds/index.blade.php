@@ -38,8 +38,14 @@
                         <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
+                <select name="owner" class="form-input w-auto">
+                    <option value="">Any owner</option>
+                    @foreach (\App\Models\Mould::OWNER_TYPES as $value => $label)
+                        <option value="{{ $value }}" @selected(request('owner') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
                 <button class="btn btn-secondary">Filter</button>
-                @if (request()->hasAny(['search', 'type', 'shape', 'status']))
+                @if (request()->hasAny(['search', 'type', 'shape', 'status', 'owner']))
                     <a href="{{ route('masters.moulds.index') }}" class="text-sm font-semibold text-slate-500 hover:text-slate-700">Reset</a>
                 @endif
             </form>
@@ -78,11 +84,15 @@
                             <td class="font-mono text-xs font-semibold whitespace-nowrap text-navy-800">{{ $mould->code }}</td>
                             <td>
                                 <a href="{{ route('masters.moulds.show', $mould) }}" class="font-semibold text-slate-800 hover:text-brand-600 hover:underline">{{ $mould->name }}</a>
-                                @if ($mould->location)<div class="text-xs text-slate-500">{{ $mould->location }}</div>@endif
+                                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                                    <span class="badge {{ $mould->ownerTone() }}">{{ $mould->ownerLabel() }}</span>
+                                    <span>Plate: {{ $mould->plateLabel() }}</span>
+                                    @if ($mould->location)<span>· {{ $mould->location }}</span>@endif
+                                </div>
                             </td>
                             <td class="whitespace-nowrap">
                                 @if ($mould->typeLabel())
-                                    <span class="badge {{ $mould->mould_type === 'preform' ? 'bg-sky-50 text-sky-700' : 'bg-violet-50 text-violet-700' }}">{{ $mould->typeLabel() }}</span>
+                                    <span class="badge {{ $mould->typeTone() }}">{{ $mould->typeLabel() }}</span>
                                 @else
                                     <span class="badge bg-amber-50 text-amber-700" title="Edit this mould to choose Preform or Blow">Type not set</span>
                                 @endif

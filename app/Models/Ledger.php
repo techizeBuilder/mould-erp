@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasMasterCode;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,42 +22,43 @@ class Ledger extends Model
         'inactive' => 'Inactive',
     ];
 
+    /** Shown in plain words; the accounting term is in brackets for the accountant. */
     public const NATURES = [
-        'asset' => 'Assets',
-        'liability' => 'Liabilities & Capital',
-        'income' => 'Income',
-        'expense' => 'Expenses',
+        'asset' => 'What we own / are owed (Assets)',
+        'liability' => 'What we owe (Liabilities & Capital)',
+        'income' => 'Money earned (Income)',
+        'expense' => 'Money spent (Expenses)',
     ];
 
-    /** Every type of ledger, under its nature. */
+    /** Every type of account, under its nature. */
     public const GROUPS = [
         'cash' => ['label' => 'Cash in Hand', 'nature' => 'asset'],
         'bank' => ['label' => 'Bank Accounts', 'nature' => 'asset'],
-        'debtors' => ['label' => 'Sundry Debtors (Customers)', 'nature' => 'asset'],
-        'stock' => ['label' => 'Stock in Hand', 'nature' => 'asset'],
-        'fixed_assets' => ['label' => 'Fixed Assets (Machines, Moulds, Building)', 'nature' => 'asset'],
+        'debtors' => ['label' => 'Customers (they owe us)', 'nature' => 'asset'],
+        'stock' => ['label' => 'Stock / Goods in Hand', 'nature' => 'asset'],
+        'fixed_assets' => ['label' => 'Machines, Moulds & Building', 'nature' => 'asset'],
         'investments' => ['label' => 'Investments', 'nature' => 'asset'],
-        'loans_advances' => ['label' => 'Loans & Advances Given', 'nature' => 'asset'],
-        'deposits' => ['label' => 'Deposits', 'nature' => 'asset'],
-        'current_assets' => ['label' => 'Other Current Assets', 'nature' => 'asset'],
+        'loans_advances' => ['label' => 'Loans & Advances We Gave', 'nature' => 'asset'],
+        'deposits' => ['label' => 'Deposits We Paid', 'nature' => 'asset'],
+        'current_assets' => ['label' => 'Other Things We Own', 'nature' => 'asset'],
 
-        'capital' => ['label' => 'Capital Account', 'nature' => 'liability'],
-        'reserves' => ['label' => 'Reserves & Surplus', 'nature' => 'liability'],
-        'bank_od' => ['label' => 'Bank OD / Cash Credit', 'nature' => 'liability'],
-        'secured_loans' => ['label' => 'Secured Loans', 'nature' => 'liability'],
-        'unsecured_loans' => ['label' => 'Unsecured Loans', 'nature' => 'liability'],
-        'creditors' => ['label' => 'Sundry Creditors (Suppliers)', 'nature' => 'liability'],
-        'duties_taxes' => ['label' => 'Duties & Taxes (GST, TDS)', 'nature' => 'liability'],
-        'provisions' => ['label' => 'Provisions', 'nature' => 'liability'],
-        'current_liabilities' => ['label' => 'Other Current Liabilities', 'nature' => 'liability'],
+        'capital' => ['label' => "Owner's Capital", 'nature' => 'liability'],
+        'reserves' => ['label' => 'Profit Kept in Business', 'nature' => 'liability'],
+        'bank_od' => ['label' => 'Bank Overdraft / Cash Credit', 'nature' => 'liability'],
+        'secured_loans' => ['label' => 'Loans Taken (with security)', 'nature' => 'liability'],
+        'unsecured_loans' => ['label' => 'Loans Taken (without security)', 'nature' => 'liability'],
+        'creditors' => ['label' => 'Suppliers (we owe them)', 'nature' => 'liability'],
+        'duties_taxes' => ['label' => 'Taxes (GST, TDS)', 'nature' => 'liability'],
+        'provisions' => ['label' => 'Amounts Set Aside', 'nature' => 'liability'],
+        'current_liabilities' => ['label' => 'Other Amounts We Owe', 'nature' => 'liability'],
 
-        'sales' => ['label' => 'Sales Accounts', 'nature' => 'income'],
-        'direct_income' => ['label' => 'Direct Income', 'nature' => 'income'],
-        'indirect_income' => ['label' => 'Indirect Income', 'nature' => 'income'],
+        'sales' => ['label' => 'Sales', 'nature' => 'income'],
+        'direct_income' => ['label' => 'Other Business Income', 'nature' => 'income'],
+        'indirect_income' => ['label' => 'Other Income (interest etc.)', 'nature' => 'income'],
 
-        'purchase' => ['label' => 'Purchase Accounts', 'nature' => 'expense'],
-        'direct_expenses' => ['label' => 'Direct Expenses (Power, Wages, Freight In)', 'nature' => 'expense'],
-        'indirect_expenses' => ['label' => 'Indirect Expenses (Salary, Rent, Office)', 'nature' => 'expense'],
+        'purchase' => ['label' => 'Purchases', 'nature' => 'expense'],
+        'direct_expenses' => ['label' => 'Factory Expenses (power, wages, freight)', 'nature' => 'expense'],
+        'indirect_expenses' => ['label' => 'Office Expenses (salary, rent, office)', 'nature' => 'expense'],
     ];
 
     /** Money accounts: what receipts, payments and contra move money through. */
@@ -145,6 +147,71 @@ class Ledger extends Model
         $before = fn (string $column) => (float) $this->lines()->whereHas('voucher', fn ($v) => $v->whereDate('voucher_date', '<', $from))->sum($column);
 
         return round($this->signedOpening() + $before('debit') - $before('credit'), 2);
+    }
+
+    public function nature(): string
+    {
+        return self::GROUPS[$this->ledger_group]['nature'] ?? 'asset';
+    }
+
+    /**
+     * A balance in everyday words for this kind of account, e.g. "Owes us ₹5,000.00",
+     * "₹12,000.00 available", "We owe ₹8,000.00". $signed is debit-positive.
+     */
+    public function balanceText(float|string|null $signed): string
+    {
+        $signed = round((float) $signed, 2);
+        if ($signed == 0) {
+            return 'Nil';
+        }
+
+        $amount = '₹'.Money::format(abs($signed));
+        $plus = $signed > 0;
+
+        return match ($this->ledger_group) {
+            'debtors' => $plus ? "Owes us $amount" : "Paid us $amount in advance",
+            'creditors' => $plus ? "We paid $amount in advance" : "We owe $amount",
+            'cash', 'bank' => $plus ? "$amount available" : "Overdrawn by $amount",
+            'bank_od', 'secured_loans', 'unsecured_loans' => $plus ? "$amount extra paid" : "Loan due $amount",
+            'duties_taxes' => $plus ? "Tax credit $amount" : "Tax to pay $amount",
+            'capital', 'reserves' => $plus ? "Withdrawn $amount" : $amount,
+            default => match ($this->nature()) {
+                'income' => $plus ? "Reduced by $amount" : "Earned $amount",
+                'expense' => $plus ? "Spent $amount" : "Reduced by $amount",
+                'liability' => $plus ? "$amount (overpaid)" : "We owe $amount",
+                default => $plus ? $amount : "$amount (negative)",
+            },
+        };
+    }
+
+    /** Text colour for balanceText(): green is good for us, amber is money to collect, red is money we owe. */
+    public function balanceTone(float|string|null $signed): string
+    {
+        $signed = round((float) $signed, 2);
+
+        return match (true) {
+            $signed == 0 => 'text-slate-500',
+            $this->ledger_group === 'debtors' && $signed > 0 => 'text-amber-700',
+            $this->nature() === 'liability' && $signed < 0 => 'text-red-700',
+            in_array($this->ledger_group, ['cash', 'bank'], true) && $signed < 0 => 'text-red-700',
+            default => 'text-emerald-700',
+        };
+    }
+
+    /** What the two sides of this account's statement mean, in plain words. */
+    public function columnLabels(): array
+    {
+        return match ($this->ledger_group) {
+            'debtors' => ['debit' => 'Billed to them', 'credit' => 'Received from them'],
+            'creditors' => ['debit' => 'Paid to them', 'credit' => 'Their bills'],
+            'cash', 'bank', 'bank_od' => ['debit' => 'Money in', 'credit' => 'Money out'],
+            default => match ($this->nature()) {
+                'income' => ['debit' => 'Reduced', 'credit' => 'Earned'],
+                'expense' => ['debit' => 'Spent', 'credit' => 'Reduced'],
+                'liability' => ['debit' => 'Paid / reduced', 'credit' => 'Added'],
+                default => ['debit' => 'Added', 'credit' => 'Reduced'],
+            },
+        };
     }
 
     public function groupLabel(): string

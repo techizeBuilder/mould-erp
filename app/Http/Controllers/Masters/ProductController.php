@@ -24,8 +24,6 @@ class ProductController extends Controller
                     ->orWhere('client_name', 'like', $term)->orWhere('colour', 'like', $term)->orWhere('hsn_code', 'like', $term));
             })
             ->when($request->filled('type'), fn ($q) => $q->where('product_type', $request->type))
-            ->when($request->filled('business'), fn ($q) => $q->where('business_type', $request->business))
-            ->when($request->filled('owner'), fn ($q) => $q->where('owner_type', $request->owner))
             ->when($request->filled('material'), fn ($q) => $q->where('material', $request->material))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->latest()
@@ -49,19 +47,22 @@ class ProductController extends Controller
 
         $product = $source
             ? $source->replicate(['code', 'name', 'image_path', 'created_by', 'based_on_id'])->fill(['bill_name' => $source->bill_name.' (variant)'])
-            : new Product(['owner_type' => 'company', 'product_type' => 'bottle', 'business_type' => 'manufacturing', 'unit' => 'pcs', 'status' => 'active']);
+            : new Product(['owner_type' => 'company', 'product_type' => 'bottle', 'unit' => 'pcs', 'status' => 'active']);
+        $product->hsn_code ??= Product::hsnByType()[$product->product_type] ?? null;
 
         return view('masters.products.form', [
             'product' => $product,
             'nextCode' => Product::nextCode(),
             'moulds' => $this->mouldOptions(),
             'source' => $source,
+            'hsnByType' => Product::hsnByType(),
         ]);
     }
 
     public function store(Request $request)
     {
         $product = new Product($this->validated($request));
+        $product->owner_type ??= 'company';
         $product->created_by = $request->user()->id;
         $this->checkMould($product);
         $this->refuseTwin($product);
@@ -78,6 +79,7 @@ class ProductController extends Controller
             'nextCode' => null,
             'moulds' => $this->mouldOptions(),
             'source' => null,
+            'hsnByType' => Product::hsnByType(),
         ]);
     }
 
@@ -150,14 +152,14 @@ class ProductController extends Controller
     }
 
     /**
-     * A manufactured product is made with exactly one mould, of a type that suits the
-     * product, and takes the mould's specs. Trading products are bought in, so have none.
+     * A product made here uses exactly one mould, of a type that suits the product, and takes the
+     * mould's specs. With no mould it's a bought-in (trading) product and its specs are entered.
      */
     protected function checkMould(Product $product): void
     {
-        if (! $product->isManufactured()) {
-            $product->mould_id = null;
+        $product->deriveBusinessType();
 
+        if (! $product->mould_id) {
             return;
         }
 
@@ -167,7 +169,7 @@ class ProductController extends Controller
         }
         if (! in_array($mould->mould_type, Product::MOULD_TYPES_FOR[$product->product_type] ?? [], true)) {
             $this->fail('mould_id', 'A '.strtolower($product->typeLabel()).' cannot be made with a '.strtolower($mould->typeLabel())
-                .'. Bottles and jars use a blow mould; preforms use a preform mould.');
+                .'. Bottles and jars use a blow mould, preforms a preform mould, caps and handles an injection mould.');
         }
 
         $product->setRelation('mould', $mould)->applyMouldSpecs($mould);
@@ -177,12 +179,10 @@ class ProductController extends Controller
     {
         $request->validate([
             'bill_name' => ['required', 'string', 'max:255'],
-            'owner_type' => ['required', Rule::in(array_keys(Product::OWNER_TYPES))],
-            'client_name' => ['nullable', 'required_if:owner_type,client', 'string', 'max:150'],
             'product_type' => ['required', Rule::in(array_keys(Product::TYPES))],
-            'business_type' => ['required', Rule::in(array_keys(Product::BUSINESS_TYPES))],
             'mould_id' => ['nullable', 'integer', 'exists:moulds,id'],
             ...$this->capacityRules('capacity'),
+            'height_mm' => ['nullable', 'numeric', 'gt:0', 'max:100000'],
             ...$this->shapeRules(),
             'weight_grams' => ['nullable', 'numeric', 'gt:0', 'max:100000'],
             'material' => ['nullable', Rule::in(Product::MATERIALS)],
@@ -195,24 +195,22 @@ class ProductController extends Controller
             ...$this->imageRules(),
         ], [
             'pieces_per_pack.required_if' => 'Enter how many pieces are in one pack or carton.',
-            'client_name.required_if' => 'Enter the client this product belongs to.',
         ], [
             'bill_name' => 'name on bill',
-            'owner_type' => 'product owner',
-            'client_name' => 'client name',
             'product_type' => 'product type',
-            'business_type' => 'business type',
             'mould_id' => 'mould',
+            'height_mm' => 'height',
             'capacity_value' => 'volume',
             'weight_grams' => 'weight',
             'new_shape' => 'new shape',
         ]);
 
         // The system name isn't entered: Product generates it from the specs when saved.
-        return $request->only(['bill_name', 'owner_type', 'product_type', 'business_type', 'mould_id',
-            'material', 'colour', 'unit', 'hsn_code', 'status', 'remarks'])
+        // Product owner and business type are no longer entered (existing values are left as they are).
+        return $request->only(['bill_name', 'product_type', 'material', 'colour', 'unit', 'hsn_code', 'status', 'remarks'])
             + [
-                'client_name' => $request->input('owner_type') === 'client' ? $request->input('client_name') : null,
+                'mould_id' => $request->input('mould_id') ?: null,
+                'height_mm' => $request->input('height_mm') ?: null,
                 'neck_id' => $this->neckFromRequest($request),
                 'neck_size_mm' => null,
                 'neck_height_mm' => null,

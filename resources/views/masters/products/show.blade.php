@@ -18,7 +18,7 @@
                         <div class="text-sm text-slate-500">On bill: <span class="font-medium text-slate-700">{{ $product->bill_name }}</span></div>
                     </div>
                     <span class="badge {{ $product->statusTone() }}">{{ $product->statusLabel() }}</span>
-                    <span class="badge {{ $product->isClientProduct() ? 'bg-rose-50 text-rose-700' : 'bg-brand-50 text-brand-700' }}">{{ $product->ownerLabel() }}</span>
+                    @if ($product->isClientProduct())<span class="badge bg-rose-50 text-rose-700">{{ $product->ownerLabel() }}</span>@endif
                 </div>
                 <div class="flex flex-wrap gap-2">
                     @module('product_master', 'create')
@@ -45,8 +45,8 @@
                 </div>
                 <dl class="grid flex-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                     <x-detail label="Product type">{{ $product->typeLabel() }}</x-detail>
-                    <x-detail label="Business type">{{ $product->businessTypeLabel() }}</x-detail>
                     <x-detail label="Bottle / jar volume">{{ Capacity::format($product->capacity_ml) }}</x-detail>
+                    <x-detail label="Height">{{ $product->height_mm ? Capacity::trim($product->height_mm).' mm' : '' }}</x-detail>
                     <x-detail label="Shape">{{ $product->shapeLabel() }}</x-detail>
                     <x-detail label="Neck">
                         @if ($product->neck)
@@ -92,14 +92,14 @@
             </div>
 
             @if (! $product->isManufactured())
-                <p class="px-5 py-8 text-center text-sm text-slate-500">Trading product — bought from suppliers and resold, so no mould or machine is involved.</p>
+                <p class="px-5 py-8 text-center text-sm text-slate-500">No mould — this product is bought in and resold, so no mould or machine is involved.</p>
             @elseif (! $mould)
                 <p class="m-5 rounded border border-dashed border-amber-300 bg-amber-50 px-3 py-4 text-center text-sm text-amber-800">No mould linked — edit the product to select one.</p>
             @else
                 <div class="p-5">
                     <div class="flex items-start justify-between gap-2">
                         <div class="text-sm">
-                            <span class="badge mr-1 {{ $mould->mould_type === 'preform' ? 'bg-sky-50 text-sky-700' : 'bg-violet-50 text-violet-700' }}">{{ $mould->typeLabel() }}</span>
+                            <span class="badge mr-1 {{ $mould->typeTone() }}">{{ $mould->typeLabel() }}</span>
                             <span class="font-mono text-xs font-semibold text-navy-800">{{ $mould->code }}</span>
                             @module('mould_master', 'view')
                                 <a href="{{ route('masters.moulds.show', $mould) }}" class="ml-1 font-semibold text-slate-800 hover:text-brand-600 hover:underline">{{ $mould->name }}</a>

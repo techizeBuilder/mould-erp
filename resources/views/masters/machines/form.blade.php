@@ -5,14 +5,14 @@
 
 @php
     // Which mould types each machine type can run.
-    $mouldKindsFor = ['preform' => ['preform'], 'blow' => ['blow'], 'other' => ['preform', 'blow']];
+    $mouldKindsFor = ['preform' => ['preform'], 'blow' => ['blow'], 'injection' => ['injection'], 'other' => ['preform', 'blow', 'injection']];
     $mouldOptions = $moulds->map(fn ($m) => [
         'id' => $m->id,
         'label' => "{$m->code} – {$m->name}",
         'meta' => collect([\App\Support\Capacity::format($m->capacity_ml), $m->neck_size_mm ? \App\Support\Capacity::trim($m->neck_size_mm).' mm neck' : null])->filter()->join(' · '),
         'kind' => $m->mould_type,
         'badge' => $m->typeLabel(),
-        'badgeTone' => $m->mould_type === 'preform' ? 'bg-sky-50 text-sky-700' : 'bg-violet-50 text-violet-700',
+        'badgeTone' => $m->typeTone(),
     ])->all();
 @endphp
 
@@ -32,7 +32,7 @@
                 <div class="md:col-span-2">
                     <span class="form-label">Machine name <span class="text-red-600">*</span></span>
                     <div class="form-input bg-slate-50 font-semibold text-slate-800" data-machine-name>{{ $machine->name ?: '—' }}</div>
-                    <p class="mt-1 text-xs text-slate-500">Generated automatically from type, tonnage, brand, model, cavities and bottle size, so each machine is identified by its name. Identical specs get a #2, #3… suffix.</p>
+                    <p class="mt-1 text-xs text-slate-500">Generated automatically from type, tonnage, brand, model, cavities and volume size, so each machine is identified by its name. Identical specs get a #2, #3… suffix.</p>
                 </div>
 
                 <div>
@@ -46,29 +46,14 @@
                     @error('machine_type') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div>
-                    <label for="make" class="form-label">Brand / manufacturer</label>
-                    <input id="make" name="make" value="{{ old('make', $machine->make) }}" maxlength="100" class="form-input">
-                    @error('make') <p class="form-error">{{ $message }}</p> @enderror
-                </div>
-                <div>
-                    <label for="model_no" class="form-label">Model number</label>
-                    <input id="model_no" name="model_no" value="{{ old('model_no', $machine->model_no) }}" maxlength="100" class="form-input">
-                    @error('model_no') <p class="form-error">{{ $message }}</p> @enderror
-                </div>
-
-                <div>
-                    <label for="tonnage" class="form-label">Machine tonnage</label>
-                    <div class="flex">
-                        <input id="tonnage" name="tonnage" type="number" step="0.01" min="0" value="{{ old('tonnage', $machine->tonnage !== null ? \App\Support\Capacity::trim($machine->tonnage) : null) }}" class="form-input rounded-r-none" placeholder="e.g. 250">
-                        <span class="form-input w-20 rounded-l-none border-l-0 bg-slate-50 text-center text-slate-600">tonnes</span>
-                    </div>
-                    <p class="mt-1 text-xs text-slate-500">Clamping force.</p>
-                    @error('tonnage') <p class="form-error">{{ $message }}</p> @enderror
-                </div>
-                <div>
-                    <label for="cavities" class="form-label">No. of cavities</label>
-                    <input id="cavities" name="cavities" type="number" min="1" value="{{ old('cavities', $machine->cavities) }}" class="form-input" placeholder="If applicable">
-                    @error('cavities') <p class="form-error">{{ $message }}</p> @enderror
+                    <label for="machine_category" class="form-label">Machine category <span class="text-red-600">*</span></label>
+                    <select id="machine_category" name="machine_category" required class="form-input">
+                        <option value="">— Select —</option>
+                        @foreach (\App\Models\Machine::CATEGORIES as $value => $label)
+                            <option value="{{ $value }}" @selected(old('machine_category', $machine->machine_category) === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    @error('machine_category') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label for="status" class="form-label">Status <span class="text-red-600">*</span></label>
@@ -80,17 +65,42 @@
                     @error('status') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
-                <x-capacity-input name="min_size" label="Smallest bottle size" :ml="$machine->min_capacity_ml" placeholder="e.g. 20" />
-                <x-capacity-input name="max_size" label="Largest bottle size" :ml="$machine->max_capacity_ml" placeholder="e.g. 2" />
+                <div>
+                    <label for="make" class="form-label">Brand / manufacturer</label>
+                    <input id="make" name="make" value="{{ old('make', $machine->make) }}" maxlength="100" class="form-input">
+                    @error('make') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label for="model_no" class="form-label">Model number</label>
+                    <input id="model_no" name="model_no" value="{{ old('model_no', $machine->model_no) }}" maxlength="100" class="form-input">
+                    @error('model_no') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label for="tonnage" class="form-label">Machine tonnage</label>
+                    <div class="flex">
+                        <input id="tonnage" name="tonnage" type="number" step="0.01" min="0" value="{{ old('tonnage', $machine->tonnage !== null ? \App\Support\Capacity::trim($machine->tonnage) : null) }}" class="form-input rounded-r-none" placeholder="e.g. 250">
+                        <span class="form-input w-20 rounded-l-none border-l-0 bg-slate-50 text-center text-slate-600">tonnes</span>
+                    </div>
+                    <p class="mt-1 text-xs text-slate-500">Clamping force.</p>
+                    @error('tonnage') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+
+                <div>
+                    <label for="cavities" class="form-label">No. of cavities</label>
+                    <input id="cavities" name="cavities" type="number" min="1" value="{{ old('cavities', $machine->cavities) }}" class="form-input" placeholder="If applicable">
+                    @error('cavities') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+                <x-capacity-input name="min_size" label="Smallest Volume size" :ml="$machine->min_capacity_ml" placeholder="e.g. 20" />
+                <x-capacity-input name="max_size" label="Largest Volume size" :ml="$machine->max_capacity_ml" placeholder="e.g. 2" />
+
                 <div>
                     <label for="location" class="form-label">Location</label>
                     <input id="location" name="location" value="{{ old('location', $machine->location) }}" maxlength="100" class="form-input" placeholder="e.g. Shop floor – Bay 2">
                     @error('location') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
-
-                <div class="md:col-span-3">
+                <div class="md:col-span-2">
                     <label for="remarks" class="form-label">Remarks</label>
-                    <textarea id="remarks" name="remarks" rows="3" maxlength="2000" class="form-input">{{ old('remarks', $machine->remarks) }}</textarea>
+                    <textarea id="remarks" name="remarks" rows="2" maxlength="2000" class="form-input">{{ old('remarks', $machine->remarks) }}</textarea>
                     @error('remarks') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
             </div>

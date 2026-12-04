@@ -18,6 +18,11 @@
                     </h2>
                 </div>
                 <div class="flex flex-wrap gap-2">
+                    @module('whatsapp_chat', 'create')
+                        @if ($customer->phone)
+                            <a href="{{ route('whatsapp.start', ['phone' => $customer->phone, 'name' => $customer->company_name]) }}" class="btn border border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50"><x-icon name="chat" class="h-4 w-4" /> WhatsApp</a>
+                        @endif
+                    @endmodule
                     @module('orders_sales', 'create')
                         @if ($customer->status === 'active')
                             <a href="{{ route('orders.sales.create', ['customer' => $customer->id]) }}" class="btn btn-primary"><x-icon name="plus" class="h-4 w-4" /> New sales order</a>

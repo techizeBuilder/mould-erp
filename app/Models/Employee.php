@@ -11,7 +11,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * An employee record managed by HR. Employees are not users and cannot log in.
+ * An employee record managed by HR. An employee may be linked to an ERP login (user_id), so work assigned
+ * to them, such as collecting a customer's payment, shows up when they sign in.
  */
 class Employee extends Model
 {
@@ -53,6 +54,8 @@ class Employee extends Model
         'bank_name', 'bank_account', 'ifsc', 'status', 'remarks',
     ];
 
+    protected $hidden = ['pin_hash'];
+
     protected function casts(): array
     {
         return [
@@ -70,7 +73,14 @@ class Employee extends Model
             'pf_applicable' => 'boolean',
             'esi_applicable' => 'boolean',
             'professional_tax' => 'decimal:2',
+            'pin_set_at' => 'datetime',
         ];
+    }
+
+    /** The ERP login this employee signs in with. */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function shift(): BelongsTo
@@ -142,6 +152,42 @@ class Employee extends Model
     public function genderLabel(): ?string
     {
         return self::GENDERS[$this->gender] ?? null;
+    }
+
+    /** Last 10 digits of a phone number, so "+91 98765-43210" and "9876543210" match. */
+    public static function normalizePhone(?string $phone): string
+    {
+        return substr(preg_replace('/\D/', '', (string) $phone), -10);
+    }
+
+    /** The active employee who signs in to the attendance app with this mobile number, if exactly one does. */
+    public static function forPhone(string $phone): ?self
+    {
+        $digits = self::normalizePhone($phone);
+        if (strlen($digits) !== 10) {
+            return null;
+        }
+
+        $matches = self::whereNotNull('pin_hash')->whereNotNull('phone')->get()
+            ->filter(fn (self $e) => self::normalizePhone($e->phone) === $digits);
+
+        return $matches->count() === 1 ? $matches->first() : null;
+    }
+
+    public function setPin(string $pin): void
+    {
+        $this->pin_hash = \Illuminate\Support\Facades\Hash::make($pin);
+        $this->pin_set_at = now();
+    }
+
+    public function checkPin(string $pin): bool
+    {
+        return $this->pin_hash && \Illuminate\Support\Facades\Hash::check($pin, $this->pin_hash);
+    }
+
+    public function hasPin(): bool
+    {
+        return (bool) $this->pin_hash;
     }
 
     public function initials(): string

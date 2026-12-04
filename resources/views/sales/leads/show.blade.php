@@ -15,6 +15,11 @@
                     <h2 class="card-title">{{ $lead->company_name }} <span class="badge ml-1 {{ $lead->statusTone() }}">{{ $lead->statusLabel() }}</span></h2>
                 </div>
                 <div class="flex flex-wrap gap-2">
+                    @module('whatsapp_chat', 'create')
+                        @if ($lead->phone)
+                            <a href="{{ route('whatsapp.start', ['phone' => $lead->phone, 'name' => $lead->company_name]) }}" class="btn border border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50"><x-icon name="chat" class="h-4 w-4" /> WhatsApp</a>
+                        @endif
+                    @endmodule
                     @module('sales_qualification', 'view')
                         <a href="{{ route('sales.qualification.edit', $lead) }}" class="btn btn-secondary"><x-icon name="shield" class="h-4 w-4" /> {{ $lead->qualification ? 'Qualification' : 'Qualify buyer' }}</a>
                     @endmodule
@@ -75,7 +80,7 @@
             </div>
             <div class="overflow-x-auto">
                 <table class="table-classic">
-                    <thead><tr><th>Product</th><th class="text-right">Quantity</th><th class="text-right">Target price</th></tr></thead>
+                    <thead><tr><th>Product</th><th class="text-right">Quantity</th>@if ($hasTarget = $lead->items->whereNotNull('target_price')->isNotEmpty())<th class="text-right">Target price</th>@endif</tr></thead>
                     <tbody>
                     @foreach ($lead->items as $line)
                         <tr>
@@ -84,7 +89,7 @@
                                 <span class="tabular-nums">{{ Money::format($line->quantity, 0) }}</span>
                                 <div class="text-xs text-slate-500">{{ $line->qtyBasisLabel() }}</div>
                             </td>
-                            <td class="text-right tabular-nums whitespace-nowrap">{{ $line->target_price !== null ? '₹'.Money::format($line->target_price, 3) : '—' }}</td>
+                            @if ($hasTarget)<td class="text-right tabular-nums whitespace-nowrap">{{ $line->target_price !== null ? '₹'.Money::format($line->target_price, 3) : '—' }}</td>@endif
                         </tr>
                     @endforeach
                     </tbody>

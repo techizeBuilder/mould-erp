@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Masters\Concerns\HandlesMasterForms;
 use App\Models\Employee;
 use App\Models\Shift;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -55,6 +56,8 @@ class EmployeeController extends Controller
     public function store(Request $request)
     {
         $employee = new Employee($this->validated($request));
+        $employee->user_id = $request->integer('user_id') ?: null;
+        $this->syncPin($request, $employee);
         $employee->created_by = $request->user()->id;
         $this->syncImage($request, $employee, 'employees');
         $employee->save();
@@ -70,10 +73,45 @@ class EmployeeController extends Controller
     public function update(Request $request, Employee $employee)
     {
         $employee->fill($this->validated($request));
+        $employee->user_id = $request->integer('user_id') ?: null;
+        $this->syncPin($request, $employee);
         $this->syncImage($request, $employee, 'employees');
         $employee->save();
 
         return redirect()->route('hr.employees.show', $employee)->with('success', "Employee \"{$employee->code}\" updated.");
+    }
+
+    /**
+     * The 4-digit PIN for the attendance app (signed in with the mobile number). Left blank, the PIN stays as it is.
+     * The mobile number must then belong to this employee alone, or sign-in couldn't tell who it is.
+     */
+    protected function syncPin(Request $request, Employee $employee): void
+    {
+        $request->validate(['pin' => ['nullable', 'digits:4'], 'remove_pin' => ['nullable', 'boolean']], ['pin.digits' => 'The PIN must be exactly 4 digits.'], ['pin' => 'PIN']);
+
+        if ($request->boolean('remove_pin')) {
+            $employee->pin_hash = null;
+            $employee->pin_set_at = null;
+
+            return;
+        }
+
+        if ($request->filled('pin')) {
+            $employee->setPin($request->input('pin'));
+        }
+
+        if ($employee->hasPin()) {
+            $digits = Employee::normalizePhone($employee->phone);
+            if (strlen($digits) !== 10) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['phone' => 'Enter a 10-digit mobile number: the employee signs in to the attendance app with it.']);
+            }
+
+            $clash = Employee::whereNotNull('pin_hash')->whereNotNull('phone')->when($employee->exists, fn ($q) => $q->whereKeyNot($employee->id))->get()
+                ->first(fn (Employee $e) => Employee::normalizePhone($e->phone) === $digits);
+            if ($clash) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['phone' => "{$clash->name} ({$clash->code}) already signs in to the attendance app with this mobile number."]);
+            }
+        }
     }
 
     public function destroy(Employee $employee)
@@ -95,6 +133,10 @@ class EmployeeController extends Controller
             'shifts' => Shift::where('is_active', true)->orWhere('id', $employee->shift_id)->orderBy('start_time')->get(),
             'departments' => $this->distinct('department'),
             'designations' => $this->distinct('designation'),
+            // Logins not yet linked to another employee.
+            'users' => User::where(fn ($q) => $q->where('is_active', true)->orWhere('id', $employee->user_id))->orderBy('name')
+                ->whereDoesntHave('employee', fn ($q) => $q->when($employee->exists, fn ($q) => $q->whereKeyNot($employee->id)))
+                ->get(['id', 'name', 'email']),
         ];
     }
 
@@ -115,6 +157,7 @@ class EmployeeController extends Controller
             'date_of_birth' => ['nullable', 'date', 'before:today'],
             'phone' => ['nullable', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:255'],
+            'user_id' => ['nullable', 'integer', 'exists:users,id', Rule::unique('employees', 'user_id')->ignore($request->route('employee'))],
             'address' => ['nullable', 'string', 'max:1000'],
             'department' => ['nullable', 'string', 'max:100'],
             'designation' => ['nullable', 'string', 'max:100'],
@@ -148,6 +191,7 @@ class EmployeeController extends Controller
             'joining_date' => 'joining date',
             'leaving_date' => 'leaving date',
             'shift_id' => 'default shift',
+            'user_id' => 'ERP login',
             'hra' => 'HRA',
             'ot_rate_per_hour' => 'overtime rate',
             'uan' => 'UAN',

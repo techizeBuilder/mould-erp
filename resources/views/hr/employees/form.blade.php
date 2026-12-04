@@ -65,6 +65,30 @@
                     @error('email') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div>
+                    <label for="user_id" class="form-label">ERP login</label>
+                    <select id="user_id" name="user_id" class="form-input">
+                        <option value="">— No login —</option>
+                        @foreach ($users as $user)
+                            <option value="{{ $user->id }}" @selected((int) old('user_id', $employee->user_id) === $user->id)>{{ $user->name }} ({{ $user->email }})</option>
+                        @endforeach
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500">Needed to collect payments: the employee enters the customer's OTP under My Collections.</p>
+                    @error('user_id') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label for="pin" class="form-label">Attendance app PIN (4 digits)</label>
+                    <input id="pin" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" class="form-input font-mono tracking-widest"
+                           placeholder="{{ $employee->pin_hash ? '•••• (set – type to change)' : 'e.g. 4821' }}">
+                    <p class="mt-1 text-xs text-slate-500">
+                        The employee signs in at <span class="font-mono">{{ route('staff.login') }}</span> with their mobile number and this PIN, then scans the gate QR code.
+                        @if ($employee->pin_set_at) PIN set {{ $employee->pin_set_at->format('d M Y') }}.@endif
+                    </p>
+                    @if ($employee->pin_hash)
+                        <label class="mt-1 inline-flex items-center gap-2 text-xs text-red-600"><input type="checkbox" name="remove_pin" value="1"> Remove PIN (stops app sign-in)</label>
+                    @endif
+                    @error('pin') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+                <div>
                     <label for="aadhaar" class="form-label">Aadhaar no.</label>
                     <input id="aadhaar" name="aadhaar" value="{{ old('aadhaar', $employee->aadhaar) }}" maxlength="12" inputmode="numeric" class="form-input" placeholder="12 digits">
                     @error('aadhaar') <p class="form-error">{{ $message }}</p> @enderror

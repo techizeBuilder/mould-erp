@@ -6,49 +6,140 @@
 @source '../**/*.js';
 
 @theme {
-    --font-sans: 'Source Sans 3', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
 
-    /* Classic navy / steel-blue palette */
-    --color-navy-950: #0f1a2b;
-    --color-navy-900: #16233a;
-    --color-navy-800: #1e2f4b;
-    --color-navy-700: #2a3f61;
-    --color-navy-300: #9fb0c9;
-    --color-navy-200: #c7d2e2;
+    /* Classic navy palette (sidebar, headings) */
+    --color-navy-950: #0b1426;
+    --color-navy-900: #111d35;
+    --color-navy-800: #1a2a4a;
+    --color-navy-700: #26395f;
+    --color-navy-600: #34497a;
+    --color-navy-300: #9fb0cf;
+    --color-navy-200: #cad5e7;
+    --color-navy-100: #e4eaf4;
+    --color-navy-50: #f2f5fa;
 
-    --color-brand-50: #eef4fb;
-    --color-brand-100: #d9e6f5;
-    --color-brand-500: #2f6db5;
-    --color-brand-600: #245a9a;
-    --color-brand-700: #1d4a80;
+    /* Primary brand blue */
+    --color-brand-50: #eef4ff;
+    --color-brand-100: #dbe7ff;
+    --color-brand-200: #bfd3ff;
+    --color-brand-400: #5b8def;
+    --color-brand-500: #3b6fe0;
+    --color-brand-600: #2557c7;
+    --color-brand-700: #1d46a3;
+    --color-brand-800: #1a3a82;
 
+    --color-gold-400: #e0bb4a;
     --color-gold-500: #c9a227;
-    --color-page: #f3f5f8;
+    --color-page: #eef2f7;
+}
+
+/* Headings use the display face everywhere. */
+@layer base {
+    h1, h2, h3, h4, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+    body { font-feature-settings: 'cv11', 'ss01'; }
+    ::selection { background: var(--color-brand-200); color: var(--color-navy-900); }
 }
 
 @layer components {
-    .card { @apply rounded-md border border-slate-200 bg-white shadow-sm; }
-    .card-header { @apply flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5; }
-    .card-title { @apply text-[15px] font-semibold text-slate-800; }
+    /* ---------- Panels ----------
+       Every card gets a coloured top accent + tinted header. Sibling cards rotate
+       through the palette automatically; force one with .card-blue / -teal / -indigo /
+       -amber / -rose / -emerald / -violet / -slate. */
+    .card {
+        --accent: #2557c7;
+        --accent-soft: #eef4ff;
+        --accent-ink: #1d46a3;
+        @apply rounded-xl border border-slate-200/90 bg-white;
+        border-top: 3px solid var(--accent);
+        box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 14px -6px rgb(15 23 42 / 0.10);
+    }
+    .card:nth-of-type(4n+2) { --accent: #0f9488; --accent-soft: #e9f8f6; --accent-ink: #0b6f66; }
+    .card:nth-of-type(4n+3) { --accent: #5048d6; --accent-soft: #f0effe; --accent-ink: #3f37b3; }
+    .card:nth-of-type(4n+4) { --accent: #d18a0b; --accent-soft: #fdf6e7; --accent-ink: #9a6406; }
 
-    .form-label { @apply mb-1.5 block text-sm font-semibold text-slate-700; }
-    .form-input { @apply block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none; }
-    .form-error { @apply mt-1 text-xs font-medium text-red-600; }
+    .card.card-blue    { --accent: #2557c7; --accent-soft: #eef4ff; --accent-ink: #1d46a3; }
+    .card.card-teal    { --accent: #0f9488; --accent-soft: #e9f8f6; --accent-ink: #0b6f66; }
+    .card.card-indigo  { --accent: #5048d6; --accent-soft: #f0effe; --accent-ink: #3f37b3; }
+    .card.card-amber   { --accent: #d18a0b; --accent-soft: #fdf6e7; --accent-ink: #9a6406; }
+    .card.card-rose    { --accent: #d63c5e; --accent-soft: #fdeff2; --accent-ink: #a82a47; }
+    .card.card-emerald { --accent: #16a05a; --accent-soft: #ebf8f1; --accent-ink: #107744; }
+    .card.card-violet  { --accent: #8b3fd1; --accent-soft: #f6effd; --accent-ink: #6b2ca6; }
+    .card.card-slate   { --accent: #475569; --accent-soft: #f1f5f9; --accent-ink: #334155; }
+    .card.card-plain   { border-top-width: 1px; border-top-color: var(--color-slate-200); }
 
-    .btn { @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2 text-sm font-semibold transition focus:ring-2 focus:ring-offset-1 focus:outline-none disabled:opacity-60; }
-    /* Use together with .btn, e.g. class="btn btn-primary" */
-    .btn-primary { @apply bg-brand-600 text-white hover:bg-brand-700 focus:ring-brand-500; }
-    .btn-secondary { @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus:ring-slate-300; }
-    .btn-danger { @apply bg-red-600 text-white hover:bg-red-700 focus:ring-red-500; }
-    .btn-sm { @apply px-2.5 py-1.5 text-xs; }
+    .card-header {
+        @apply flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5;
+        background: linear-gradient(90deg, var(--accent-soft, #eef4ff) 0%, #ffffff 75%);
+    }
+    .card > .card-header:first-child { border-top-left-radius: 0.6rem; border-top-right-radius: 0.6rem; }
+    .card-title {
+        @apply font-display text-[15px] font-bold text-slate-800;
+    }
+    .card-title::before {
+        content: '';
+        @apply mr-2.5 inline-block h-3.5 w-1 rounded-full align-[-1px];
+        background: var(--accent, #2557c7);
+    }
 
-    .badge { @apply inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold; }
+    /* ---------- Forms ---------- */
+    .form-label { @apply mb-1.5 block text-[13px] font-semibold text-slate-700; }
+    .form-input {
+        @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-[inset_0_1px_1px_rgb(15_23_42/0.04)] transition placeholder:text-slate-400 hover:border-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 focus:outline-none disabled:bg-slate-50;
+    }
+    .form-error { @apply mt-1 text-xs font-semibold text-red-600; }
 
+    /* ---------- Buttons (use with .btn, e.g. class="btn btn-primary") ---------- */
+    .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap transition focus:ring-4 focus:outline-none active:translate-y-px disabled:pointer-events-none disabled:opacity-60; }
+    .btn-primary {
+        @apply text-white focus:ring-brand-200;
+        background: linear-gradient(180deg, #3366d6 0%, #2557c7 100%);
+        box-shadow: 0 1px 2px rgb(29 70 163 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.15);
+    }
+    .btn-primary:hover { background: linear-gradient(180deg, #2a5bc9 0%, #1d46a3 100%); }
+    .btn-secondary { @apply border border-slate-300 bg-white text-slate-700 shadow-sm hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 focus:ring-brand-100; }
+    .btn-danger {
+        @apply text-white focus:ring-red-200;
+        background: linear-gradient(180deg, #e5484d 0%, #d12f35 100%);
+        box-shadow: 0 1px 2px rgb(185 28 28 / 0.35);
+    }
+    .btn-danger:hover { background: linear-gradient(180deg, #d63a40 0%, #b4232a 100%); }
+    .btn-sm { @apply rounded-md px-2.5 py-1.5 text-xs; }
+
+    .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-current/15 ring-inset; }
+
+    /* ---------- Tables ---------- */
     .table-classic { @apply w-full text-left text-sm; }
-    .table-classic thead th { @apply border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold tracking-wide text-slate-600 uppercase; }
+    .table-classic thead th {
+        @apply border-b-2 border-navy-100 bg-navy-50 px-4 py-3 text-[11.5px] font-bold tracking-wider whitespace-nowrap text-navy-700 uppercase;
+    }
     .table-classic tbody td { @apply border-b border-slate-100 px-4 py-3 text-slate-700; }
-    .table-classic tbody tr:hover { @apply bg-brand-50/40; }
+    .table-classic tbody tr:nth-child(even) { @apply bg-slate-50/60; }
+    .table-classic tbody tr { @apply transition-colors; }
+    .table-classic tbody tr:hover { @apply bg-brand-50/70; }
+    .table-classic tbody tr:last-child td { @apply border-b-0; }
+
+    /* ---------- Sidebar navigation ---------- */
+    .nav-link { @apply relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-navy-200 transition hover:bg-white/[0.07] hover:text-white; }
+    .nav-link > svg:first-child { @apply text-navy-300 transition; }
+    .nav-link:hover > svg:first-child { @apply text-gold-400; }
+    .nav-link-active {
+        @apply font-semibold text-white;
+        background: linear-gradient(90deg, rgb(59 111 224 / 0.95) 0%, rgb(37 87 199 / 0.75) 100%);
+        box-shadow: 0 6px 16px -6px rgb(37 87 199 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.12);
+    }
+    .nav-link-active > svg:first-child, .nav-link-active:hover > svg:first-child { @apply text-white; }
+    .nav-link-active::before {
+        content: '';
+        @apply absolute top-1/2 -left-3 h-6 w-1 -translate-y-1/2 rounded-r-full bg-gold-400;
+    }
+    .nav-section { @apply mb-2 flex items-center gap-2 px-3 text-[10.5px] font-bold tracking-[0.14em] text-navy-300/80 uppercase; }
+    .nav-section::after { content: ''; @apply h-px flex-1 bg-white/10; }
 }
+
+/* Slim, unobtrusive scrollbars. */
+#sidebar nav { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.15) transparent; }
 
 /* Printing an admin page (e.g. the muster roll): just the content, full width. */
 @media print {
@@ -56,4 +147,5 @@
     body > div > div { padding-left: 0 !important; }
     body { background: #fff; }
     .card { box-shadow: none; border: 0; }
+    .card-header { background: none; }
 }

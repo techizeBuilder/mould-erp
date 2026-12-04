@@ -30,11 +30,9 @@
                 </div>
             </div>
             <dl class="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
-                <x-detail label="Neck size">{{ $mm($neck->neck_size_mm) }}</x-detail>
+                <x-detail label="Neck size Diameter">{{ $mm($neck->neck_size_mm) }}</x-detail>
                 <x-detail label="Neck type">{{ $neck->neck_type }}</x-detail>
                 <x-detail label="Neck height">{{ $mm($neck->neck_height_mm) }}</x-detail>
-                <x-detail label="Inner diameter">{{ $mm($neck->inner_dia_mm) }}</x-detail>
-                <x-detail label="Outer / thread diameter">{{ $mm($neck->outer_dia_mm) }}</x-detail>
                 <x-detail label="Added by">{{ $neck->creator?->name }}{{ $neck->creator ? ' · ' : '' }}{{ $neck->created_at?->format('d M Y') }}</x-detail>
                 @if ($neck->remarks)<x-detail label="Remarks" class="sm:col-span-2 lg:col-span-4"><span class="whitespace-pre-line">{{ $neck->remarks }}</span></x-detail>@endif
             </dl>

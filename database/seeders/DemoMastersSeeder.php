@@ -2,8 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\Customer;
+use App\Models\Ledger;
 use App\Models\Machine;
 use App\Models\Mould;
+use App\Models\MouldPlate;
 use App\Models\Neck;
 use App\Models\Product;
 use App\Models\User;
@@ -11,107 +14,145 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Demo data for the Machine, Mould and Product masters (PET/HDPE bottles & jars).
+ * Demo data for the Neck, Machine, Mould and Product masters (PET bottles, jars, preforms, caps, handles).
  *
- * WARNING: deletes ALL existing machines, moulds and products first.
+ * WARNING: deletes ALL existing necks, plates, machines, moulds and products first. Sales lines that
+ * pointed at deleted products / moulds keep their text but lose the link.
  * Not called by DatabaseSeeder — run it on purpose:
  *     php artisan db:seed --class=DemoMastersSeeder
  */
 class DemoMastersSeeder extends Seeder
 {
+    protected ?int $by = null;
+
     public function run(): void
     {
         DB::transaction(function () {
             $this->wipe();
+            $this->by = User::where('is_super_admin', true)->value('id');
 
-            $createdBy = User::where('is_super_admin', true)->value('id');
-            $m = fn (array $attrs) => tap(new Machine($attrs), fn ($x) => $x->forceFill(['created_by' => $createdBy])->save());
-            // Necks come from the values in each record, each distinct one getting its serial number.
-            $neck = fn (array $attrs) => Neck::findOrCreateBySpec($attrs + ['neck_type' => null], $createdBy)->id;
-            $d = fn (array $attrs) => tap(new Mould(['neck_id' => $neck($attrs)] + $attrs), fn ($x) => $x->forceFill(['created_by' => $createdBy])->save());
-            $p = fn (array $attrs) => tap(new Product(empty($attrs['mould_id']) ? ['neck_id' => $neck($attrs)] + $attrs : array_diff_key($attrs, array_flip(['neck_size_mm', 'neck_type', 'neck_height_mm']))), fn ($x) => $x->applyMouldSpecs()->forceFill(['created_by' => $createdBy])->save());
+            // ---- Necks ----------------------------------------------------
+            $n20 = $this->neck(20, 'Short Neck', 10);
+            $n28s = $this->neck(28, 'Short Neck', 17);
+            $n28l = $this->neck(28, 'Long Neck', 21);
+            $n38 = $this->neck(38, 'Pet Cap', 12);
+            $n53 = $this->neck(53, 'Short Neck', 15);
+            $n55 = $this->neck(55, 'Long Neck', 25);
+
+            // ---- Plates (each gives a weight and number of cavities) ------
+            $pl18 = MouldPlate::create(['name' => 'PF-28 18 g 16-cav', 'mould_type' => 'preform', 'weight_grams' => 18, 'cavities' => 16]);
+            MouldPlate::create(['name' => 'PF-28 24 g 16-cav', 'mould_type' => 'preform', 'weight_grams' => 24, 'cavities' => 16]);
+            $pl1l = MouldPlate::create(['name' => 'BM-1L Round 2-cav', 'mould_type' => 'blow', 'weight_grams' => 32, 'cavities' => 2]);
+            $plCap = MouldPlate::create(['name' => 'CAP-28 24-cav', 'mould_type' => 'injection', 'weight_grams' => 2.5, 'cavities' => 24]);
 
             // ---- Machines -------------------------------------------------
-            // Machine names are generated from the specs (Machine::baseName).
-            $preform1 = $m(['machine_type' => 'preform', 'make' => 'Haitian', 'model_no' => 'MA2500/1000',
-                'tonnage' => 250, 'cavities' => 16, 'location' => 'Injection Shop – Bay 1', 'status' => 'active',
-                'remarks' => 'Main line for 28 mm preforms.']);
-            $preform2 = $m(['machine_type' => 'preform', 'make' => 'Husky', 'model_no' => 'HyPET 90',
-                'tonnage' => 160, 'cavities' => 8, 'location' => 'Injection Shop – Bay 2', 'status' => 'active',
-                'remarks' => 'Heavy preforms: wide-neck jars and 20 L jars.']);
-            $blow1 = $m(['machine_type' => 'blow', 'make' => 'Chumpower', 'model_no' => 'CPSB-LS2',
-                'cavities' => 2, 'min_capacity_ml' => 200, 'max_capacity_ml' => 2000,
-                'location' => 'Blow Shop – Line A', 'status' => 'active']);
-            $blow2 = $m(['machine_type' => 'blow', 'make' => 'Chumpower', 'model_no' => 'CPSB-LS4',
-                'cavities' => 4, 'min_capacity_ml' => 20, 'max_capacity_ml' => 500,
-                'location' => 'Blow Shop – Line B', 'status' => 'active']);
-            $blow3 = $m(['machine_type' => 'blow', 'make' => 'Shree Krishna Engg.', 'model_no' => 'SA-5L',
-                'cavities' => 1, 'min_capacity_ml' => 1000, 'max_capacity_ml' => 5000,
-                'location' => 'Blow Shop – Line C', 'status' => 'active']);
-            $blow4 = $m(['machine_type' => 'blow', 'make' => 'Shree Krishna Engg.', 'model_no' => 'SA-20L',
-                'cavities' => 1, 'min_capacity_ml' => 5000, 'max_capacity_ml' => 20000,
-                'location' => 'Blow Shop – Line D', 'status' => 'maintenance', 'remarks' => 'Heater bank replacement in progress.']);
-            $m(['machine_type' => 'other', 'make' => 'Local', 'model_no' => 'Neck Trimmer',
-                'location' => 'Finishing Area', 'status' => 'inactive', 'remarks' => 'Neck trimming unit. Spare; not in regular use.']);
+            $pfA = $this->machine(['machine_type' => 'preform', 'machine_category' => 'automatic', 'make' => 'Haitian', 'model_no' => 'MA2500/1000',
+                'tonnage' => 250, 'cavities' => 16, 'location' => 'Injection Shop – Bay 1', 'status' => 'active', 'remarks' => 'Main line for 28 mm preforms.']);
+            $pfB = $this->machine(['machine_type' => 'preform', 'machine_category' => 'automatic', 'make' => 'Husky', 'model_no' => 'HyPET 90',
+                'tonnage' => 160, 'cavities' => 8, 'location' => 'Injection Shop – Bay 2', 'status' => 'active', 'remarks' => 'Heavy preforms for wide-neck and 20 L jars.']);
+            $inj = $this->machine(['machine_type' => 'injection', 'machine_category' => 'automatic', 'make' => 'Haitian', 'model_no' => 'MA900',
+                'tonnage' => 90, 'cavities' => 24, 'location' => 'Injection Shop – Bay 3', 'status' => 'active', 'remarks' => 'Caps and handles.']);
+            $blA = $this->machine(['machine_type' => 'blow', 'machine_category' => 'automatic', 'make' => 'Chumpower', 'model_no' => 'CPSB-LS2',
+                'cavities' => 2, 'min_capacity_ml' => 200, 'max_capacity_ml' => 2000, 'location' => 'Blow Shop – Line A', 'status' => 'active']);
+            $blB = $this->machine(['machine_type' => 'blow', 'machine_category' => 'semi_automatic', 'make' => 'Shree Krishna Engg.', 'model_no' => 'SA-5L',
+                'cavities' => 1, 'min_capacity_ml' => 500, 'max_capacity_ml' => 5000, 'location' => 'Blow Shop – Line B', 'status' => 'active']);
+            $blC = $this->machine(['machine_type' => 'blow', 'machine_category' => 'manual', 'make' => 'Shree Krishna Engg.', 'model_no' => 'SM-20L',
+                'cavities' => 1, 'min_capacity_ml' => 5000, 'max_capacity_ml' => 20000, 'location' => 'Blow Shop – Line C', 'status' => 'maintenance',
+                'remarks' => 'Heater bank replacement in progress.']);
+            $this->machine(['machine_type' => 'other', 'machine_category' => 'manual', 'make' => 'Local', 'model_no' => 'Neck Trimmer',
+                'location' => 'Finishing Area', 'status' => 'inactive', 'remarks' => 'Spare; not in regular use.']);
 
-            // Mould names are generated from the specs (Mould::generateName).
-            // ---- Preform moulds (stage 1) ---------------------------------
-            $pf20 = $d(['weight_grams' => 4, 'mould_type' => 'preform', 'neck_size_mm' => 20, 'cavities' => 16, 'location' => 'Mould Rack A-1', 'status' => 'active']);
-            $pf28s = $d(['neck_type' => 'PCO 1881', 'weight_grams' => 18, 'mould_type' => 'preform', 'neck_size_mm' => 28, 'cavities' => 16, 'location' => 'Mould Rack A-2', 'status' => 'active']);
-            $pf28m = $d(['neck_type' => 'PCO 1881', 'weight_grams' => 32, 'mould_type' => 'preform', 'neck_size_mm' => 28, 'cavities' => 16, 'location' => 'Mould Rack A-3', 'status' => 'active']);
-            $pf28l = $d(['neck_type' => 'PCO 1881', 'weight_grams' => 45, 'mould_type' => 'preform', 'neck_size_mm' => 28, 'cavities' => 8, 'location' => 'Mould Rack A-4', 'status' => 'active']);
-            $pf53 = $d(['neck_type' => 'Wide mouth', 'weight_grams' => 55, 'mould_type' => 'preform', 'neck_size_mm' => 53, 'cavities' => 8, 'location' => 'Mould Rack B-1', 'status' => 'active']);
-            $pf55 = $d(['weight_grams' => 700, 'mould_type' => 'preform', 'neck_size_mm' => 55, 'cavities' => 1, 'location' => 'Mould Rack B-2', 'status' => 'active']);
+            // ---- Owners: a client and a vendor moulds are rented from -----
+            $client = Customer::orderBy('id')->first();
+            $vendor = Ledger::firstOrCreate(
+                ['name' => 'Shree Mould Rentals', 'ledger_group' => Mould::VENDOR_LEDGER_GROUP],
+                ['contact_person' => 'Ramesh Patel', 'phone' => '9876500011', 'email' => 'rentals@shreemoulds.example', 'state' => 'Gujarat',
+                    'opening_balance' => 0, 'opening_type' => 'cr', 'status' => 'active', 'remarks' => 'Rents blow moulds to us.'],
+            );
+            $clientOwned = $client ? ['owner_type' => 'client', 'owner_customer_id' => $client->id] : [];
 
-            // ---- Blow moulds (stage 2) ------------------------------------
-            $bm50 = $d(['mould_type' => 'blow', 'shape' => 'round', 'capacity_ml' => 50, 'neck_size_mm' => 20, 'cavities' => 4, 'location' => 'Mould Rack C-1', 'status' => 'active']);
-            $bm250 = $d(['mould_type' => 'blow', 'shape' => 'oval', 'capacity_ml' => 250, 'neck_size_mm' => 28, 'cavities' => 4, 'location' => 'Mould Rack C-2', 'status' => 'maintenance', 'remarks' => 'Vent cleaning due.']);
-            $bm500 = $d(['mould_type' => 'blow', 'shape' => 'round', 'capacity_ml' => 500, 'neck_size_mm' => 28, 'cavities' => 2, 'location' => 'Mould Rack C-3', 'status' => 'active']);
-            $bm1r = $d(['mould_type' => 'blow', 'shape' => 'round', 'capacity_ml' => 1000, 'neck_size_mm' => 28, 'cavities' => 2, 'location' => 'Mould Rack C-4', 'status' => 'active']);
-            $bm1s = $d(['mould_type' => 'blow', 'shape' => 'square', 'capacity_ml' => 1000, 'neck_size_mm' => 28, 'cavities' => 2, 'location' => 'Mould Rack C-5', 'status' => 'active']);
-            $bm2 = $d(['mould_type' => 'blow', 'shape' => 'round', 'capacity_ml' => 2000, 'neck_size_mm' => 28, 'cavities' => 2, 'location' => 'Mould Rack C-6', 'status' => 'active']);
-            $bmJar = $d(['neck_type' => 'Wide mouth', 'mould_type' => 'blow', 'shape' => 'square', 'capacity_ml' => 1000, 'neck_size_mm' => 53, 'cavities' => 1, 'location' => 'Mould Rack D-1', 'status' => 'active']);
-            $bm20 = $d(['mould_type' => 'blow', 'shape' => 'round', 'capacity_ml' => 20000, 'neck_size_mm' => 55, 'cavities' => 1, 'location' => 'Mould Rack D-2', 'status' => 'active']);
-            $d(['mould_type' => 'blow', 'shape' => 'square', 'capacity_ml' => 750, 'neck_size_mm' => 28, 'cavities' => 2, 'location' => 'Store Room', 'status' => 'inactive', 'remarks' => 'Old design – discontinued by customer.']);
+            // ---- Moulds ---------------------------------------------------
+            $pf28 = $this->mould(['mould_type' => 'preform', 'neck_id' => $n28s->id, 'plate_id' => $pl18->id, 'weight_grams' => 18, 'cavities' => 16,
+                'height_mm' => 95, 'location' => 'Mould Rack A-1', 'status' => 'active']);
+            $pf38 = $this->mould($clientOwned + ['mould_type' => 'preform', 'neck_id' => $n38->id, 'weight_grams' => 26, 'cavities' => 8,
+                'height_mm' => 110, 'location' => 'Mould Rack A-2', 'status' => 'active', 'remarks' => "Client's own mould, run for them only."]);
+            $pf55 = $this->mould(['mould_type' => 'preform', 'neck_id' => $n55->id, 'weight_grams' => 700, 'cavities' => 1,
+                'height_mm' => 300, 'location' => 'Mould Rack A-3', 'status' => 'active']);
+
+            $bm500 = $this->mould(['mould_type' => 'blow', 'shape' => 'round', 'capacity_ml' => 500, 'neck_id' => $n28s->id, 'weight_grams' => 18, 'cavities' => 2,
+                'height_mm' => 210, 'location' => 'Mould Rack C-1', 'status' => 'active']);
+            $bm1r = $this->mould(['mould_type' => 'blow', 'shape' => 'round', 'capacity_ml' => 1000, 'neck_id' => $n28s->id, 'plate_id' => $pl1l->id, 'weight_grams' => 32, 'cavities' => 2,
+                'height_mm' => 285, 'location' => 'Mould Rack C-2', 'status' => 'active']);
+            $bm1s = $this->mould(['mould_type' => 'blow', 'shape' => 'square', 'capacity_ml' => 1000, 'neck_id' => $n28l->id, 'weight_grams' => 32, 'cavities' => 2,
+                'height_mm' => 270, 'location' => 'Mould Rack C-3', 'status' => 'active']);
+            $bmJar = $this->mould(['owner_type' => 'vendor', 'owner_ledger_id' => $vendor->id, 'mould_type' => 'blow', 'shape' => 'square', 'capacity_ml' => 1000,
+                'neck_id' => $n53->id, 'weight_grams' => 55, 'cavities' => 1, 'height_mm' => 180, 'location' => 'Mould Rack D-1', 'status' => 'active',
+                'remarks' => 'Rented from Shree Mould Rentals.']);
+            $bm20 = $this->mould(['mould_type' => 'blow', 'shape' => 'round', 'capacity_ml' => 20000, 'neck_id' => $n55->id, 'weight_grams' => 700, 'cavities' => 1,
+                'height_mm' => 490, 'location' => 'Mould Rack D-2', 'status' => 'maintenance', 'remarks' => 'Vent cleaning due.']);
+
+            $imCap = $this->mould(['mould_type' => 'injection', 'shape' => 'round', 'neck_id' => $n28s->id, 'plate_id' => $plCap->id, 'weight_grams' => 2.5, 'cavities' => 24,
+                'height_mm' => 16, 'location' => 'Mould Rack E-1', 'status' => 'active', 'remarks' => '28 mm screw cap.']);
+            $imHandle = $this->mould(['mould_type' => 'injection', 'weight_grams' => 12, 'cavities' => 4,
+                'height_mm' => 90, 'location' => 'Mould Rack E-2', 'status' => 'active', 'remarks' => 'Snap-on handle for 5 L and 20 L jars.']);
 
             // ---- Machine ↔ mould compatibility ----------------------------
-            $preform1->moulds()->sync([$pf20->id, $pf28s->id, $pf28m->id, $pf28l->id]);
-            $preform2->moulds()->sync([$pf28l->id, $pf53->id, $pf55->id]);
-            $blow1->moulds()->sync([$bm250->id, $bm500->id, $bm1r->id, $bm1s->id, $bm2->id]);
-            $blow2->moulds()->sync([$bm50->id, $bm250->id, $bm500->id]);
-            $blow3->moulds()->sync([$bmJar->id]);
-            $blow4->moulds()->sync([$bm20->id]);
+            $pfA->moulds()->sync([$pf28->id, $pf38->id]);
+            $pfB->moulds()->sync([$pf38->id, $pf55->id]);
+            $inj->moulds()->sync([$imCap->id, $imHandle->id]);
+            $blA->moulds()->sync([$bm500->id, $bm1r->id, $bm1s->id]);
+            $blB->moulds()->sync([$bm1r->id, $bm1s->id, $bmJar->id]);
+            $blC->moulds()->sync([$bm20->id]);
 
             // ---- Products -------------------------------------------------
-            $bottle = ['product_type' => 'bottle', 'business_type' => 'manufacturing', 'material' => 'PET', 'hsn_code' => '39233090', 'status' => 'active'];
-
-            $p($bottle + ['bill_name' => '50 ml PET Round Bottle – Clear', 'capacity_ml' => 50, 'shape' => 'round', 'neck_size_mm' => 20, 'weight_grams' => 4, 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 1000, 'mould_id' => $bm50->id]);
-            $p(['business_type' => 'both'] + $bottle + ['bill_name' => '250 ml PET Oval Bottle – Clear', 'capacity_ml' => 250, 'shape' => 'oval', 'neck_size_mm' => 28, 'weight_grams' => 18, 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 400,
-                'remarks' => 'Also bought from supplier when the oval mould is under maintenance.', 'mould_id' => $bm250->id]);
-            $p($bottle + ['bill_name' => '500 ml PET Round Bottle – Clear', 'capacity_ml' => 500, 'shape' => 'round', 'neck_size_mm' => 28, 'weight_grams' => 18, 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 200, 'mould_id' => $bm500->id]);
-            $p($bottle + ['bill_name' => '1 L PET Round Bottle – Clear', 'capacity_ml' => 1000, 'shape' => 'round', 'neck_size_mm' => 28, 'weight_grams' => 32, 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 100, 'mould_id' => $bm1r->id]);
-            $p($bottle + ['bill_name' => '1 L PET Square Bottle – Clear', 'capacity_ml' => 1000, 'shape' => 'square', 'neck_size_mm' => 28, 'weight_grams' => 32, 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 100, 'mould_id' => $bm1s->id]);
-            $p($bottle + ['bill_name' => '1 L PET Square Bottle – Amber', 'capacity_ml' => 1000, 'shape' => 'square', 'neck_size_mm' => 28, 'weight_grams' => 32, 'colour' => 'Amber', 'unit' => 'carton', 'pieces_per_pack' => 100,
-                'remarks' => 'Colour variant of the clear 1 L square bottle.', 'mould_id' => $bm1s->id]);
-            $p($bottle + ['bill_name' => '2 L PET Round Bottle – Clear', 'capacity_ml' => 2000, 'shape' => 'round', 'neck_size_mm' => 28, 'weight_grams' => 45, 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 60, 'mould_id' => $bm2->id]);
-            $p(['product_type' => 'jar'] + $bottle + ['bill_name' => '1 L PET Square Jar 53 mm – Clear', 'capacity_ml' => 1000, 'shape' => 'square', 'neck_size_mm' => 53, 'weight_grams' => 55, 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 80, 'mould_id' => $bmJar->id]);
-            $p(['product_type' => 'jar'] + $bottle + ['bill_name' => '20 L PET Water Jar – Blue Tint', 'capacity_ml' => 20000, 'shape' => 'round', 'neck_size_mm' => 55, 'weight_grams' => 700, 'colour' => 'Blue tint', 'unit' => 'pcs', 'mould_id' => $bm20->id]);
-            $p(['product_type' => 'preform', 'business_type' => 'both'] + $bottle + ['bill_name' => '28 mm PCO 18 g Preform – Clear', 'neck_size_mm' => 28, 'weight_grams' => 18, 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 3000,
-                'remarks' => 'Used in-house and sold to other blowers.', 'mould_id' => $pf28s->id]);
-
-            // Made for a client on our mould, sold under the client's name.
-            $p($bottle + ['owner_type' => 'client', 'client_name' => 'Aqua Fresh Beverages', 'bill_name' => 'Aqua Fresh 500 ml Bottle',
-                'weight_grams' => 18, 'colour' => 'Light Blue', 'unit' => 'carton', 'pieces_per_pack' => 200, 'mould_id' => $bm500->id]);
-
-            // Trading only — bought in finished, no moulds.
-            $p(['bill_name' => '5 L HDPE Jerry Can – White', 'product_type' => 'other', 'business_type' => 'trading', 'capacity_ml' => 5000, 'shape' => 'rectangular',
-                'neck_size_mm' => 50, 'weight_grams' => 180, 'material' => 'HDPE', 'colour' => 'White', 'unit' => 'pcs', 'hsn_code' => '39233090', 'status' => 'active',
+            $pet = ['material' => 'PET', 'status' => 'active'];
+            $this->product($bm500, $pet + ['product_type' => 'bottle', 'bill_name' => '500 ml PET Round Bottle – Clear', 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 200]);
+            $this->product($bm1r, $pet + ['product_type' => 'bottle', 'bill_name' => '1 L PET Round Bottle – Clear', 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 100]);
+            $this->product($bm1r, $pet + ['product_type' => 'bottle', 'bill_name' => '1 L PET Round Bottle – Amber', 'colour' => 'Amber', 'unit' => 'carton', 'pieces_per_pack' => 100,
+                'remarks' => 'Colour variant of the clear 1 L round bottle.']);
+            $this->product($bm1s, $pet + ['product_type' => 'bottle', 'bill_name' => '1 L PET Square Bottle – Clear', 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 100]);
+            $this->product($bmJar, $pet + ['product_type' => 'jar', 'bill_name' => '1 L PET Square Jar 53 mm – Clear', 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 80]);
+            $this->product($bm20, $pet + ['product_type' => 'jar', 'bill_name' => '20 L PET Water Jar – Blue Tint', 'colour' => 'Blue tint', 'unit' => 'pcs']);
+            $this->product($pf28, $pet + ['product_type' => 'preform', 'bill_name' => '28 mm 18 g Preform – Clear', 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 3000]);
+            $this->product($imCap, ['material' => 'PP', 'status' => 'active', 'product_type' => 'cap', 'bill_name' => '28 mm PP Screw Cap – White', 'colour' => 'White', 'unit' => 'carton', 'pieces_per_pack' => 5000]);
+            $this->product($imHandle, ['material' => 'PP', 'status' => 'active', 'product_type' => 'handle', 'bill_name' => 'Jar Handle – Black', 'colour' => 'Black', 'unit' => 'carton', 'pieces_per_pack' => 1000]);
+            // Bought in finished and resold: no mould, so its specs are entered here.
+            $this->product(null, ['product_type' => 'other', 'bill_name' => '5 L HDPE Jerry Can – White', 'capacity_ml' => 5000, 'shape' => 'rectangular', 'height_mm' => 300,
+                'neck_id' => $this->neck(50, 'Short Neck', null)->id, 'weight_grams' => 180, 'material' => 'HDPE', 'colour' => 'White', 'unit' => 'pcs', 'status' => 'active',
                 'remarks' => 'Purchased from supplier and resold.']);
-            $p(['bill_name' => '200 ml PP Round Jar – Natural', 'product_type' => 'jar', 'business_type' => 'trading', 'capacity_ml' => 200, 'shape' => 'round',
-                'neck_size_mm' => 70, 'weight_grams' => 22, 'material' => 'PP', 'colour' => 'Natural', 'unit' => 'pack', 'pieces_per_pack' => 50, 'hsn_code' => '39233090', 'status' => 'active']);
-            $p($bottle + ['bill_name' => '750 ml PET Square Bottle – Clear', 'capacity_ml' => 750, 'shape' => 'square', 'neck_size_mm' => 28, 'weight_grams' => 26, 'colour' => 'Clear', 'unit' => 'carton', 'pieces_per_pack' => 150,
-                'status' => 'inactive', 'remarks' => 'Discontinued.']);
         });
+    }
+
+    protected function neck(float $size, ?string $type, ?float $height): Neck
+    {
+        return Neck::findOrCreateBySpec(['neck_size_mm' => $size, 'neck_type' => $type, 'neck_height_mm' => $height], $this->by);
+    }
+
+    protected function machine(array $attrs): Machine
+    {
+        return tap(new Machine($attrs), fn (Machine $m) => $m->forceFill(['created_by' => $this->by])->save());
+    }
+
+    protected function mould(array $attrs): Mould
+    {
+        return tap(new Mould($attrs + ['owner_type' => 'company']), fn (Mould $m) => $m->forceFill(['created_by' => $this->by])->save());
+    }
+
+    /** As the Product form does: the mould's specs, neck and weight, the HSN for the type, and business type from the mould. */
+    protected function product(?Mould $mould, array $attrs): Product
+    {
+        $product = new Product($attrs + [
+            'mould_id' => $mould?->id,
+            'owner_type' => 'company',
+            'hsn_code' => Product::DEFAULT_HSN[$attrs['product_type']] ?? '39233090',
+        ]);
+        if ($mould) {
+            $product->applyMouldSpecs($mould);
+        }
+        $product->deriveBusinessType();
+        $product->forceFill(['created_by' => $this->by])->save();
+
+        return $product;
     }
 
     /** Removes all master records (through the models, so uploaded images are deleted too). */
@@ -121,5 +162,6 @@ class DemoMastersSeeder extends Seeder
         Mould::all()->each->delete();
         Machine::all()->each->delete();
         Neck::query()->delete();
+        MouldPlate::query()->delete();
     }
 }

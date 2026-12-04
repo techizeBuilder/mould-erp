@@ -111,6 +111,51 @@ class Quotation extends Model
         return $this->hasMany(FollowUp::class);
     }
 
+    /** Money received against this order (receipts in Accounts). */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Voucher::class)->where('type', 'receipt')->orderBy('voucher_date')->orderBy('id');
+    }
+
+    public function amountReceived(): float
+    {
+        return round((float) $this->payments()->sum('amount'), 2);
+    }
+
+    public function balanceDue(): float
+    {
+        return round((float) $this->total - $this->amountReceived(), 2);
+    }
+
+    /**
+     * Records money the buyer paid against this order: a "Money Received" entry into the chosen cash / bank
+     * account, from the customer's account, tagged with the order number.
+     * $p: amount, mode, ledger_id (cash / bank account), date, reference (optional).
+     */
+    public function receivePayment(array $p, ?User $by): Voucher
+    {
+        if (! $this->customer_id) {
+            throw new DomainException('This quotation has no customer yet, so a payment can\'t be recorded against it.');
+        }
+
+        $customerAccount = Ledger::syncCustomer($this->customer);
+        $order = $this->number().($this->po_number ? " (PO {$this->po_number})" : '');
+
+        $voucher = new Voucher([
+            'voucher_date' => $p['date'],
+            'reference' => $p['reference'] ?: $this->number(),
+            'narration' => "Payment for order {$order}",
+            'main_ledger_id' => (int) $p['ledger_id'],
+            'counter_ledger_id' => $customerAccount->id,
+            'payment_mode' => $p['mode'],
+        ]);
+        $voucher->type = 'receipt';
+        $voucher->quotation_id = $this->id;
+        $voucher->created_by = $by?->id;
+
+        return $voucher->post(\App\Support\VoucherLines::simple((int) $p['ledger_id'], $customerAccount->id, $p['amount']));
+    }
+
     public function salesOrders(): HasMany
     {
         return $this->hasMany(SalesOrder::class);

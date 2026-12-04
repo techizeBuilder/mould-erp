@@ -43,7 +43,14 @@
 
         <div class="card">
             <div class="card-header"><h2 class="card-title">Buyer details</h2></div>
-            <div class="grid gap-5 p-5 md:grid-cols-3">
+            <div class="grid gap-5 p-5 md:grid-cols-3" data-buyer>
+                <div class="rounded-xl border border-brand-200 bg-brand-50/50 p-4 md:col-span-3">
+                    <x-search-picker :url="route('sales.leads.buyer-search')" input-id="buyer_search" label="Search existing buyer"
+                                     placeholder="Search by company, contact person, mobile, email or GSTIN"
+                                     empty="No existing buyer matches — fill in the details below for a new buyer." class="max-w-2xl" />
+                    <p class="mt-1.5 text-xs text-slate-500">Picking a buyer fills in the details below; you can still change them. For a new buyer, just type the details.</p>
+                </div>
+
                 <x-form.input class="md:col-span-2" name="company_name" label="Company name" :value="$lead->company_name" required maxlength="255" />
                 <x-form.select name="industry" label="Industry" :options="Lead::INDUSTRIES" :value="$lead->industry" required placeholder="— Select —" hint="Decides material, neck and compliance needs." />
 
@@ -92,6 +99,21 @@
         };
         status.addEventListener('change', sync);
         sync();
+    })();
+
+    // Existing buyer picked: copy their details into the form (briefly highlighting what changed).
+    (() => {
+        const box = document.querySelector('[data-buyer]');
+        box.addEventListener('picker:select', (e) => {
+            Object.entries(e.detail.fill || {}).forEach(([field, value]) => {
+                const input = document.getElementById(field);
+                if (!input || value === null || value === undefined) return;
+                input.value = value;
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+                input.classList.add('ring-4', 'ring-emerald-100', 'border-emerald-400');
+                setTimeout(() => input.classList.remove('ring-4', 'ring-emerald-100', 'border-emerald-400'), 1600);
+            });
+        });
     })();
 </script>
 @endpush

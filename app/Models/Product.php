@@ -19,6 +19,8 @@ class Product extends Model
         'bottle' => 'Bottle',
         'jar' => 'Jar',
         'preform' => 'Preform',
+        'cap' => 'Cap',
+        'handle' => 'Handle',
         'other' => 'Other',
     ];
 
@@ -54,15 +56,30 @@ class Product extends Model
         'bottle' => ['blow'],
         'jar' => ['blow'],
         'preform' => ['preform'],
-        'other' => ['preform', 'blow'],
+        'cap' => ['injection'],
+        'handle' => ['injection'],
+        'other' => ['preform', 'blow', 'injection'],
     ];
 
     /** Specs fixed by the mould; any the mould leaves blank are entered on the product. */
-    public const MOULD_SPECS = ['capacity_ml', 'shape'];
+    public const MOULD_SPECS = ['capacity_ml', 'shape', 'height_mm'];
+
+    /**
+     * HSN code filled in for a new product of each type, when no product of that type has one yet
+     * (otherwise the code last used for the type is offered). Always editable on the form.
+     */
+    public const DEFAULT_HSN = [
+        'bottle' => '39233090',
+        'jar' => '39233090',
+        'preform' => '39233090',
+        'cap' => '39235010',
+        'handle' => '39269099',
+        'other' => null,
+    ];
 
     protected $fillable = [
         'name', 'bill_name', 'owner_type', 'client_name', 'product_type', 'business_type', 'mould_id', 'neck_id',
-        'capacity_ml', 'shape', 'neck_size_mm', 'neck_height_mm', 'neck_type', 'weight_grams',
+        'capacity_ml', 'height_mm', 'shape', 'neck_size_mm', 'neck_height_mm', 'neck_type', 'weight_grams',
         'material', 'colour', 'unit', 'pieces_per_pack', 'hsn_code', 'status', 'remarks',
     ];
 
@@ -70,11 +87,28 @@ class Product extends Model
     {
         return [
             'capacity_ml' => 'decimal:2',
+            'height_mm' => 'decimal:2',
             'neck_size_mm' => 'decimal:2',
             'neck_height_mm' => 'decimal:2',
             'weight_grams' => 'decimal:2',
             'pieces_per_pack' => 'integer',
         ];
+    }
+
+    /** Every product has a finished-goods stock item in Inventory, named as the product is. */
+    protected static function booted(): void
+    {
+        static::saved(function (Product $product) {
+            $item = StockItem::forProduct($product);
+            if ($product->name && $item->name !== $product->name) {
+                $item->forceFill(['name' => $product->name])->save();
+            }
+            // Its "Reusable – …" item (semi-rejected pieces), if it has one, follows the name too.
+            $reusable = StockItem::where('reusable_product_id', $product->id)->first();
+            if ($reusable && $reusable->name !== StockItem::reusableName($product)) {
+                $reusable->forceFill(['name' => StockItem::reusableName($product)])->save();
+            }
+        });
     }
 
     public function mould(): BelongsTo
@@ -151,7 +185,7 @@ class Product extends Model
     {
         $query = self::query()->when($this->exists, fn ($q) => $q->whereKeyNot($this->getKey()));
 
-        foreach (['product_type', 'mould_id', 'neck_id', 'capacity_ml', 'shape', 'weight_grams', 'material', 'colour', 'client_name'] as $field) {
+        foreach (['product_type', 'mould_id', 'neck_id', 'capacity_ml', 'height_mm', 'shape', 'weight_grams', 'material', 'colour', 'client_name'] as $field) {
             $value = $this->{$field};
             $value === null || $value === '' ? $query->whereNull($field) : $query->where($field, $value);
         }
@@ -188,6 +222,31 @@ class Product extends Model
             $text('colour'),
             ($c = $text('client')) ? "Client: {$c}" : null,
         ])->filter()->join(' – ');
+    }
+
+    /** The HSN code to offer for each product type: the one last used for that type, else the default. */
+    public static function hsnByType(): array
+    {
+        $map = [];
+        foreach (array_keys(self::TYPES) as $type) {
+            $map[$type] = self::where('product_type', $type)->whereNotNull('hsn_code')->where('hsn_code', '!=', '')
+                ->latest('id')->value('hsn_code') ?? self::DEFAULT_HSN[$type] ?? null;
+        }
+
+        return $map;
+    }
+
+    /**
+     * No business type is entered any more: a product with a mould is made here, one without is
+     * bought in and resold. An existing "both" product keeps that while it still has a mould.
+     */
+    public function deriveBusinessType(): static
+    {
+        $this->business_type = $this->mould_id
+            ? ($this->business_type === 'both' ? 'both' : 'manufacturing')
+            : 'trading';
+
+        return $this;
     }
 
     public function typeLabel(): ?string

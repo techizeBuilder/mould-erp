@@ -4,6 +4,7 @@ namespace App\Models\Concerns;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -21,7 +22,9 @@ trait HasMasterCode
 
         static::deleted(function ($model) {
             if ($model->image_path ?? null) {
-                Storage::disk('public')->delete($model->image_path);
+                $path = $model->image_path;
+                // Only after commit: a rolled-back delete must keep its file.
+                DB::afterCommit(fn () => Storage::disk('public')->delete($path));
             }
         });
     }
@@ -59,12 +62,16 @@ trait HasMasterCode
         return match ($this->status) {
             'active' => 'bg-emerald-50 text-emerald-700',
             'maintenance' => 'bg-amber-50 text-amber-700',
+            'paused' => 'bg-sky-50 text-sky-700',
             default => 'bg-slate-100 text-slate-600',
         };
     }
 
     public function imageUrl(): ?string
     {
-        return ($this->image_path ?? null) ? asset('storage/'.ltrim(str_replace('\\', '/', $this->image_path), '/')) : null;
+        $path = ltrim(str_replace('\\', '/', (string) ($this->image_path ?? '')), '/');
+
+        // A missing file yields null so views show their placeholder.
+        return $path !== '' && Storage::disk('public')->exists($path) ? asset('storage/'.$path) : null;
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Shape;
 use App\Support\Capacity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -51,21 +52,36 @@ trait HandlesMasterForms
         return [
             $prefix.'neck_size_mm' => ['required', 'numeric', 'gt:0', 'max:500'],
             $prefix.'neck_type' => ['nullable', 'string', 'max:50'],
+            $prefix.'neck_type_other' => ['nullable', 'required_if:'.$prefix.'neck_type,'.Neck::OTHER, 'string', 'max:50'],
             $prefix.'neck_height_mm' => $number,
-            $prefix.'inner_dia_mm' => $number,
-            $prefix.'outer_dia_mm' => $number,
         ];
     }
 
     protected function neckSpecAttributes(string $prefix = ''): array
     {
         return [
-            $prefix.'neck_size_mm' => 'neck size',
+            $prefix.'neck_size_mm' => 'neck size diameter',
             $prefix.'neck_type' => 'neck type',
+            $prefix.'neck_type_other' => 'new neck type',
             $prefix.'neck_height_mm' => 'neck height',
-            $prefix.'inner_dia_mm' => 'inner diameter',
-            $prefix.'outer_dia_mm' => 'outer diameter',
         ];
+    }
+
+    protected function neckSpecMessages(string $prefix = ''): array
+    {
+        return [$prefix.'neck_type_other.required_if' => 'Type the new neck type.'];
+    }
+
+    /** "Other" in the neck type dropdown takes the typed type instead. */
+    protected function resolveNeckType(array $data, string $prefix = ''): array
+    {
+        if (($data[$prefix.'neck_type'] ?? null) === Neck::OTHER) {
+            $data[$prefix.'neck_type'] = $data[$prefix.'neck_type_other'] ?? null;
+        }
+        $data[$prefix.'neck_type'] = Neck::normalizeType($data[$prefix.'neck_type'] ?? null);
+        unset($data[$prefix.'neck_type_other']);
+
+        return $data;
     }
 
     /** Validates the neck picker; returns the neck id, adding the typed neck to Neck Master if it is new. */
@@ -79,7 +95,7 @@ trait HandlesMasterForms
 
         abort_unless($request->user()->canModule('neck_master', 'create'), 403);
 
-        $data = $request->validate($this->neckSpecRules('new_'), [], $this->neckSpecAttributes('new_'));
+        $data = $this->resolveNeckType($request->validate($this->neckSpecRules('new_'), $this->neckSpecMessages('new_'), $this->neckSpecAttributes('new_')), 'new_');
         $spec = [];
         foreach (Neck::SPEC_FIELDS as $field) {
             $spec[$field] = $data["new_$field"] ?? null;
@@ -108,7 +124,8 @@ trait HandlesMasterForms
         }
 
         if ($old && $old !== $model->image_path) {
-            Storage::disk('public')->delete($old);
+            // Only after commit: a rolled-back save must keep the old file.
+            DB::afterCommit(fn () => Storage::disk('public')->delete($old));
         }
     }
 

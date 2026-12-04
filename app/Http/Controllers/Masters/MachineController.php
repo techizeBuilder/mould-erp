@@ -23,6 +23,7 @@ class MachineController extends Controller
                     ->orWhere('make', 'like', $term)->orWhere('model_no', 'like', $term)->orWhere('location', 'like', $term));
             })
             ->when($request->filled('type'), fn ($q) => $q->where('machine_type', $request->type))
+            ->when($request->filled('category'), fn ($q) => $q->where('machine_category', $request->category))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->latest()
             ->paginate(15)
@@ -119,6 +120,7 @@ class MachineController extends Controller
     {
         $request->validate([
             'machine_type' => ['required', Rule::in(array_keys(Machine::TYPES))],
+            'machine_category' => ['required', Rule::in(array_keys(Machine::CATEGORIES))],
             'make' => ['nullable', 'string', 'max:100'],
             'model_no' => ['nullable', 'string', 'max:100'],
             'tonnage' => ['nullable', 'numeric', 'gt:0', 'max:100000'],
@@ -132,18 +134,19 @@ class MachineController extends Controller
             'mould_ids.*' => ['integer', 'exists:moulds,id'],
         ], [], [
             'machine_type' => 'machine type',
-            'min_size_value' => 'minimum bottle size',
-            'max_size_value' => 'maximum bottle size',
+            'machine_category' => 'machine category',
+            'min_size_value' => 'smallest volume size',
+            'max_size_value' => 'largest volume size',
         ]);
 
         $min = $this->capacityFromRequest($request, 'min_size');
         $max = $this->capacityFromRequest($request, 'max_size');
         if ($min !== null && $max !== null && $max < $min) {
-            $this->fail('max_size_value', 'The maximum bottle size must be at least the minimum.');
+            $this->fail('max_size_value', 'The largest volume size must be at least the smallest.');
         }
 
         // The name isn't entered: Machine generates it from these specs when saved.
-        return $request->only(['machine_type', 'make', 'model_no', 'tonnage', 'cavities', 'location', 'status', 'remarks'])
+        return $request->only(['machine_type', 'machine_category', 'make', 'model_no', 'tonnage', 'cavities', 'location', 'status', 'remarks'])
             + ['min_capacity_ml' => $min, 'max_capacity_ml' => $max];
     }
 }

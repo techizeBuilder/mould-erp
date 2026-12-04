@@ -36,7 +36,8 @@ trait HandlesProductLines
             'items.*.weight_grams' => ['nullable', 'numeric', 'gt:0', 'max:100000'],
             'items.*.colour' => ['nullable', 'string', 'max:50'],
             'items.*.closure' => ['required', Rule::in(array_keys(LeadItem::CLOSURES))],
-            'items.*.decoration' => ['required', Rule::in(array_keys(LeadItem::DECORATIONS))],
+            // Not asked on leads any more; quotations still offer it.
+            'items.*.decoration' => ['nullable', Rule::in(array_keys(LeadItem::DECORATIONS))],
             'items.*.fill_product' => ['nullable', 'string', 'max:100'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000000'],
         ];
@@ -66,7 +67,7 @@ trait HandlesProductLines
             'weight_grams' => $row['weight_grams'] ?? null,
             'colour' => $row['colour'] ?? null,
             'closure' => $row['closure'],
-            'decoration' => $row['decoration'],
+            'decoration' => $row['decoration'] ?? 'plain',
             'fill_product' => $row['fill_product'] ?? null,
             'quantity' => $row['quantity'],
         ];
@@ -78,7 +79,7 @@ trait HandlesProductLines
         return [
             'products' => Product::where('status', 'active')->orderBy('code')->get(),
             'shapes' => Shape::options(),
-            'neckTypes' => Mould::COMMON_NECK_TYPES,
+            'neckTypes' => \App\Models\Neck::typeOptions(),
         ];
     }
 

@@ -29,6 +29,9 @@ class AppServiceProvider extends ServiceProvider
 
         Paginator::useTailwind();
 
+        // Company details, logo, email, WhatsApp and OpenAI saved in Administration → Settings override .env.
+        \App\Support\Settings::apply();
+
         // WAMP's MySQL may default to MyISAM with a 1000-byte index limit.
         Schema::defaultStringLength(191);
     }

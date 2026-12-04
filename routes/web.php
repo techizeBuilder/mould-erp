@@ -31,14 +31,126 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard');
 
+// WhatsApp webhook from Meta (public; CSRF-exempt in bootstrap/app.php). The POST is signed with the app secret.
+Route::get('webhooks/whatsapp', [\App\Http\Controllers\Webhooks\WhatsAppWebhookController::class, 'verify'])->name('whatsapp.webhook');
+Route::post('webhooks/whatsapp', [\App\Http\Controllers\Webhooks\WhatsAppWebhookController::class, 'receive'])->middleware('throttle:600,1');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
 });
 
+// Employee attendance app (Hindi): mobile number + 4-digit PIN, separate from ERP user logins.
+Route::prefix('staff')->name('staff.')->group(function () {
+    Route::get('login', [\App\Http\Controllers\Staff\StaffController::class, 'showLogin'])->name('login');
+    Route::post('login', [\App\Http\Controllers\Staff\StaffController::class, 'login'])->middleware('throttle:20,1')->name('login.attempt');
+    Route::middleware('staff')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Staff\StaffController::class, 'home'])->name('home');
+        Route::post('logout', [\App\Http\Controllers\Staff\StaffController::class, 'logout'])->name('logout');
+        Route::get('result', [\App\Http\Controllers\Staff\StaffController::class, 'result'])->name('result');
+    });
+});
+// The link inside the gate QR code: scanning it with the phone camera marks attendance.
+Route::get('attendance/scan/{token}', [\App\Http\Controllers\Staff\StaffController::class, 'scan'])->middleware(['staff', 'throttle:30,1'])->name('staff.scan');
+
 Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    // Gate: upload a bill photo (the only thing a gateman's login can do), and view an uploaded photo.
+    Route::get('/upload-bill', [\App\Http\Controllers\BillUploadController::class, 'create'])->middleware('module:bill_upload,create')->name('bill-upload.create');
+    Route::post('/upload-bill', [\App\Http\Controllers\BillUploadController::class, 'store'])->middleware(['module:bill_upload,create', 'throttle:30,1'])->name('bill-upload.store');
+    Route::get('/bill-uploads/{upload}/photo', [\App\Http\Controllers\BillUploadController::class, 'photo'])->name('bill-upload.photo');
+
+    // Inventory — stock items, stock in / out, bulk stock count, and sending low stock to Purchase.
+    Route::prefix('inventory')->name('inventory.')->controller(\App\Http\Controllers\Inventory\StockItemController::class)->group(function () {
+        Route::get('items', 'index')->middleware('module:inventory,show')->name('items.index');
+        Route::get('items/create', 'create')->middleware('module:inventory,create')->name('items.create');
+        Route::post('items', 'store')->middleware('module:inventory,create')->name('items.store');
+        Route::get('items/bulk', 'bulkForm')->middleware('module:inventory,edit')->name('items.bulk');
+        Route::post('items/bulk', 'bulkUpdate')->middleware('module:inventory,edit')->name('items.bulk.update');
+        Route::post('items/send-to-purchase', 'sendToPurchase')->middleware('module:inventory,create')->name('items.send-to-purchase');
+        Route::get('items/{item}', 'show')->middleware('module:inventory,view')->name('items.show');
+        Route::get('items/{item}/edit', 'edit')->middleware('module:inventory,edit')->name('items.edit');
+        Route::put('items/{item}', 'update')->middleware('module:inventory,edit')->name('items.update');
+        Route::delete('items/{item}', 'destroy')->middleware('module:inventory,delete')->name('items.destroy');
+        Route::get('items/{item}/move', 'moveForm')->middleware('module:inventory,create')->name('items.move');
+        Route::post('items/{item}/move', 'move')->middleware('module:inventory,create')->name('items.move.store');
+    });
+
+    // Purchase — requests raised by low stock, sales orders or by hand; ordered and received into stock.
+    Route::prefix('purchase')->name('purchase.')->controller(\App\Http\Controllers\Purchase\PurchaseRequestController::class)->group(function () {
+        Route::get('requests', 'index')->middleware('module:purchase,show')->name('requests.index');
+        Route::get('requests/create', 'create')->middleware('module:purchase,create')->name('requests.create');
+        Route::post('requests', 'store')->middleware('module:purchase,create')->name('requests.store');
+        Route::post('requests/order', 'order')->middleware('module:purchase,edit')->name('requests.order');
+        Route::post('requests/{purchaseRequest}/receive', 'receive')->middleware('module:purchase,edit')->name('requests.receive');
+        Route::post('requests/{purchaseRequest}/cancel', 'cancel')->middleware('module:purchase,edit')->name('requests.cancel');
+    });
+
+    // Production — shift / date-wise production, the queue of approved orders, and machines on the floor.
+    Route::prefix('production')->name('production.')->controller(\App\Http\Controllers\Production\ProductionController::class)->group(function () {
+        Route::get('/', 'index')->middleware('module:production,show')->name('index');
+        Route::post('sheet', 'saveSheet')->middleware('module:production,create')->name('sheet.save');
+        Route::post('machines/{machine}/state', 'machineState')->middleware('module:production,create')->name('machines.state');
+        Route::post('running', 'running')->middleware('module:production,edit')->name('running');
+        Route::post('shift-machines', 'addToShift')->middleware('module:production,edit')->name('shift-machines.add');
+        Route::delete('shift-machines/{machine}', 'removeFromShift')->middleware('module:production,edit')->name('shift-machines.remove');
+        Route::get('queue', 'queue')->middleware('module:production,show')->name('queue');
+        Route::post('queue/{job}/complete', 'complete')->middleware('module:production,edit')->name('queue.complete');
+        Route::get('machines', 'machines')->middleware('module:production,show')->name('machines');
+        Route::post('machines', 'addMachine')->middleware('module:production,edit')->name('machines.add');
+        Route::patch('machines/{machine}', 'updateMachine')->middleware('module:production,edit')->name('machines.update');
+        Route::delete('machines/{machine}', 'removeMachine')->middleware('module:production,edit')->name('machines.remove');
+    });
+
+    // Quality Check — approve / semi-reject (reusable) / reject produced pieces; approved pieces go on to packaging.
+    Route::get('/quality', [\App\Http\Controllers\Production\QualityController::class, 'index'])->middleware('module:quality,show')->name('quality.index');
+    Route::post('/quality/{entry}', [\App\Http\Controllers\Production\QualityController::class, 'store'])->middleware('module:quality,create')->name('quality.store');
+
+    // POS — direct bills at the counter: a Sale Bill in Accounts, stock out, and money received when paid.
+    // WhatsApp Chat: read and reply to WhatsApp messages from the panel.
+    Route::prefix('whatsapp')->name('whatsapp.')->controller(\App\Http\Controllers\WhatsApp\ChatController::class)->group(function () {
+        Route::get('/', 'index')->middleware('module:whatsapp_chat,show')->name('index');
+        Route::get('poll', 'poll')->middleware('module:whatsapp_chat,show')->name('poll');
+        Route::get('media/{message}', 'media')->middleware('module:whatsapp_chat,view')->name('media');
+        Route::match(['get', 'post'], 'start', 'start')->middleware('module:whatsapp_chat,create')->name('start');
+        Route::post('{contact}/send', 'send')->middleware(['module:whatsapp_chat,create', 'throttle:60,1'])->name('send');
+        Route::post('{contact}/template', 'template')->middleware(['module:whatsapp_chat,create', 'throttle:30,1'])->name('template');
+        Route::patch('{contact}', 'rename')->middleware('module:whatsapp_chat,edit')->name('rename');
+    });
+
+    Route::prefix('pos')->name('pos.')->controller(\App\Http\Controllers\Sales\PosController::class)->group(function () {
+        Route::get('/', 'index')->middleware('module:pos,create')->name('index');
+        Route::post('/', 'store')->middleware('module:pos,create')->name('store');
+        Route::get('customers', 'customers')->middleware('module:pos,create')->name('customers');
+        Route::get('customers/{customer}/rates', 'rates')->middleware('module:pos,create')->name('rates');
+        Route::get('bills', 'bills')->middleware('module:pos,show')->name('bills');
+        Route::get('bills/{voucher}', 'show')->middleware('module:pos,view')->name('show');
+        Route::delete('bills/{voucher}', 'destroy')->middleware('module:pos,delete')->name('destroy');
+        Route::post('bills/{voucher}/dispatch', 'saveDispatch')->middleware('module:pos,create')->name('dispatch');
+    });
+
+    // Gate pass: printed with a POS bill; the gate scans it, checks the goods and records the exit.
+    Route::prefix('gate-pass')->name('gate-pass.')->controller(\App\Http\Controllers\GatePassController::class)->group(function () {
+        Route::get('/', 'index')->middleware('module:gate_pass,show')->name('index');
+        Route::get('{dispatch}/print', 'print')->name('print'); // POS or gate access, checked in the controller
+        Route::get('{dispatch}', 'show')->middleware('module:gate_pass,show')->name('show');
+        Route::post('{dispatch}/exit', 'exit')->middleware(['module:gate_pass,edit', 'throttle:60,1'])->name('exit');
+    });
+
+    // Packaging — pack QC-approved pieces (packing material from Inventory), note where they are stored; then finished stock.
+    Route::prefix('packaging')->name('packaging.')->controller(\App\Http\Controllers\Production\PackagingController::class)->group(function () {
+        Route::get('/', 'index')->middleware('module:packaging,show')->name('index');
+        Route::post('/', 'store')->middleware('module:packaging,create')->name('store');
+        Route::delete('{packing}', 'destroy')->middleware('module:packaging,delete')->name('destroy');
+    });
+
+    // A collecting employee's own payments to collect; each one is open only to the employee it's assigned to.
+    Route::get('/my-collections', [\App\Http\Controllers\MyCollectionController::class, 'index'])->name('my-collections.index');
+    Route::get('/my-collections/{collection}', [\App\Http\Controllers\MyCollectionController::class, 'show'])->name('my-collections.show');
+    Route::post('/my-collections/{collection}/verify', [\App\Http\Controllers\MyCollectionController::class, 'verify'])->middleware('throttle:20,1')->name('my-collections.verify');
+    Route::post('/my-collections/{collection}/receive', [\App\Http\Controllers\MyCollectionController::class, 'receive'])->name('my-collections.receive');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -49,6 +161,10 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Masters — every action is gated by the matching right on its module.
     Route::prefix('masters')->name('masters.')->group(function () {
+        // Before the resource routes, so "owner-search" isn't read as a mould.
+        Route::get('moulds/owner-search', [MouldController::class, 'ownerSearch'])->middleware('module:mould_master,show')->name('moulds.owner-search');
+        Route::post('moulds/{mould}/plate', [MouldController::class, 'changePlate'])->middleware('module:mould_master,edit')->name('moulds.plate');
+
         foreach ([
             'necks' => [NeckController::class, 'neck_master', 'neck'],
             'moulds' => [MouldController::class, 'mould_master', 'mould'],
@@ -67,6 +183,21 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Sales & CRM — each screen is gated by the matching right on its module.
     Route::prefix('sales')->name('sales.')->group(function () {
+        // Before the resource routes, so these aren't read as a lead.
+        Route::get('leads/buyer-search', [LeadController::class, 'buyerSearch'])->middleware('module:sales_leads,show')->name('leads.buyer-search');
+        Route::get('leads/product-search', [LeadController::class, 'productSearch'])->middleware('module:sales_leads,show')->name('leads.product-search');
+
+        // Lead Finder: businesses from Google Maps (at most 200 new a day), then added to Leads.
+        Route::prefix('lead-finder')->name('lead-finder.')->controller(\App\Http\Controllers\Sales\LeadFinderController::class)->group(function () {
+            Route::get('/', 'index')->middleware('module:lead_finder,show')->name('index');
+            Route::post('/', 'store')->middleware('module:lead_finder,create')->name('store');
+            Route::post('found', 'bulk')->middleware('module:lead_finder,edit')->name('bulk');
+            Route::get('searches/{search}', 'show')->middleware('module:lead_finder,view')->name('show');
+            Route::post('searches/{search}/step', 'step')->middleware('module:lead_finder,create')->name('step');
+            Route::post('searches/{search}/stop', 'stop')->middleware('module:lead_finder,create')->name('stop');
+            Route::post('searches/{search}/resume', 'resume')->middleware('module:lead_finder,create')->name('resume');
+        });
+
         foreach ([
             'leads' => [LeadController::class, 'sales_leads', 'lead'],
             'quotations' => [QuotationController::class, 'sales_quotations', 'quotation'],
@@ -90,6 +221,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         Route::get('quotations/{quotation}/print', [QuotationController::class, 'print'])->middleware('module:sales_quotations,view')->name('quotations.print');
         Route::post('quotations/{quotation}/status', [QuotationController::class, 'status'])->middleware('module:sales_quotations,edit')->name('quotations.status');
+        Route::post('quotations/{quotation}/payment', [QuotationController::class, 'payment'])->middleware('module:sales_quotations,edit')->name('quotations.payment');
         Route::post('quotations/{quotation}/sample', [QuotationController::class, 'sample'])->middleware('module:sales_quotations,edit')->name('quotations.sample');
         Route::post('quotations/{quotation}/revise', [QuotationController::class, 'revise'])->middleware('module:sales_quotations,create')->name('quotations.revise');
 
@@ -117,6 +249,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         }
 
         Route::post('sales/{salesOrder}/submit', [SalesOrderController::class, 'submit'])->middleware('module:orders_sales,edit')->name('sales.submit');
+        Route::post('sales/{salesOrder}/stock-check', [SalesOrderController::class, 'stockCheck'])->middleware('module:orders_sales,edit')->name('sales.stock-check');
         Route::post('sales/{salesOrder}/cancel', [SalesOrderController::class, 'cancel'])->middleware('module:orders_sales,edit')->name('sales.cancel');
 
         Route::get('approval', [ApprovalController::class, 'index'])->middleware('module:orders_approval,show')->name('approval.index');
@@ -127,6 +260,26 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Accounts — each screen is gated by the matching right on its module.
     Route::prefix('accounts')->name('accounts.')->group(function () {
+        // Before the resource routes, so "product-search" isn't read as a voucher id.
+        Route::get('vouchers/product-search', [VoucherController::class, 'productSearch'])->middleware('module:accounts_vouchers,show')->name('vouchers.product-search');
+
+        // "To receive" / "To pay": bill photos uploaded at the gate, reviewed and entered in the books.
+        Route::get('bills/{direction}', [\App\Http\Controllers\Accounts\BillReviewController::class, 'index'])->middleware('module:accounts_vouchers,show')
+            ->whereIn('direction', ['payable', 'receivable'])->name('bill-uploads.index');
+        Route::middleware('module:accounts_vouchers,edit')->group(function () {
+            Route::get('bill-uploads/{upload}/edit', [\App\Http\Controllers\Accounts\BillReviewController::class, 'edit'])->name('bill-uploads.edit');
+            Route::put('bill-uploads/{upload}', [\App\Http\Controllers\Accounts\BillReviewController::class, 'update'])->name('bill-uploads.update');
+            Route::post('bill-uploads/{upload}/status', [\App\Http\Controllers\Accounts\BillReviewController::class, 'status'])->name('bill-uploads.status');
+            Route::post('bill-uploads/{upload}/read', [\App\Http\Controllers\Accounts\BillReviewController::class, 'read'])->name('bill-uploads.read');
+        });
+
+        // Cash / UPI collection checked by an OTP mailed to the customer; whoever can record money received can use it.
+        Route::middleware('module:accounts_vouchers,create')->group(function () {
+            Route::post('collections', [\App\Http\Controllers\Accounts\CollectionController::class, 'store'])->name('collections.store');
+            Route::get('collections/{collection}', [\App\Http\Controllers\Accounts\CollectionController::class, 'show'])->name('collections.show');
+            Route::post('collections/{collection}/cancel', [\App\Http\Controllers\Accounts\CollectionController::class, 'cancel'])->name('collections.cancel');
+        });
+
         foreach ([
             'ledgers' => [LedgerController::class, 'accounts_ledgers', 'ledger'],
             'vouchers' => [VoucherController::class, 'accounts_vouchers', 'voucher'],
@@ -168,6 +321,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('attendance', [AttendanceController::class, 'index'])->middleware('module:hr_attendance,show')->name('attendance.index');
         Route::post('attendance', [AttendanceController::class, 'store'])->middleware('module:hr_attendance,show')->name('attendance.store');
         Route::get('attendance/register', [AttendanceController::class, 'register'])->middleware('module:hr_attendance,view')->name('attendance.register');
+        Route::get('attendance/qr', [\App\Http\Controllers\Hr\AttendanceQrController::class, 'show'])->middleware('module:hr_attendance,view')->name('attendance.qr');
+        Route::post('attendance/qr', [\App\Http\Controllers\Hr\AttendanceQrController::class, 'regenerate'])->middleware('module:hr_attendance,edit')->name('attendance.qr.regenerate');
 
         Route::get('payroll', [PayrollController::class, 'index'])->middleware('module:hr_payroll,show')->name('payroll.index');
         Route::post('payroll', [PayrollController::class, 'store'])->middleware('module:hr_payroll,create')->name('payroll.store');
@@ -191,5 +346,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::put('users/{user}/permissions', [PermissionController::class, 'update'])->name('users.permissions.update');
 
         Route::resource('designations', DesignationController::class)->except(['show', 'create']);
+
+        // Settings: company details, logo, email (SMTP), WhatsApp Business API and OpenAI key.
+        Route::get('settings', [\App\Http\Controllers\Admin\SettingController::class, 'index'])->name('settings.index');
+        Route::put('settings/{section}', [\App\Http\Controllers\Admin\SettingController::class, 'update'])->name('settings.update');
+        Route::post('settings/{section}/test', [\App\Http\Controllers\Admin\SettingController::class, 'test'])->name('settings.test');
     });
 });

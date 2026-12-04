@@ -26,18 +26,6 @@
                         <option value="{{ $value }}" @selected(request('type') === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
-                <select name="business" class="form-input w-auto">
-                    <option value="">Made or traded</option>
-                    @foreach (\App\Models\Product::BUSINESS_TYPES as $value => $label)
-                        <option value="{{ $value }}" @selected(request('business') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-                <select name="owner" class="form-input w-auto">
-                    <option value="">VR &amp; client</option>
-                    @foreach (\App\Models\Product::OWNER_TYPES as $value => $label)
-                        <option value="{{ $value }}" @selected(request('owner') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
                 <select name="material" class="form-input w-auto">
                     <option value="">Any material</option>
                     @foreach (\App\Models\Product::MATERIALS as $material)
@@ -51,7 +39,7 @@
                     @endforeach
                 </select>
                 <button class="btn btn-secondary">Filter</button>
-                @if (request()->hasAny(['search', 'type', 'business', 'owner', 'material', 'status']))
+                @if (request()->hasAny(['search', 'type', 'material', 'status']))
                     <a href="{{ route('masters.products.index') }}" class="text-sm font-semibold text-slate-500 hover:text-slate-700">Reset</a>
                 @endif
             </form>
@@ -64,7 +52,6 @@
                         <th>Serial no.</th>
                         <th>Product</th>
                         <th>Type</th>
-                        <th>Business</th>
                         <th>Volume</th>
                         <th>Neck</th>
                         <th class="text-right">Weight (g)</th>
@@ -93,9 +80,6 @@
                                 @if ($product->isClientProduct())<span class="badge mt-1 bg-rose-50 text-rose-700">{{ $product->ownerLabel() }}</span>@endif
                             </td>
                             <td>{{ $product->typeLabel() }}</td>
-                            <td>
-                                <span class="badge {{ match ($product->business_type) { 'trading' => 'bg-amber-50 text-amber-700', 'both' => 'bg-brand-50 text-brand-700', default => 'bg-slate-100 text-slate-700' } }}">{{ $product->businessTypeLabel() }}</span>
-                            </td>
                             <td class="whitespace-nowrap">{{ \App\Support\Capacity::format($product->capacity_ml) ?? '—' }}</td>
                             <td class="whitespace-nowrap">
                                 {{ $product->neck_size_mm ? \App\Support\Capacity::trim($product->neck_size_mm).' mm' : '—' }}
@@ -105,7 +89,7 @@
                             <td>{{ $product->material ?: '—' }}</td>
                             <td class="text-center tabular-nums">
                                 @if (! $product->isManufactured())
-                                    <span class="text-slate-400" title="Trading only — no mould needed">n/a</span>
+                                    <span class="text-slate-400" title="Bought in &amp; resold — no mould">n/a</span>
                                 @elseif (! $product->mould)
                                     <span class="badge bg-amber-50 text-amber-700" title="Manufactured product without a mould">None</span>
                                 @else
@@ -130,7 +114,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="12" class="py-12 text-center">
+                            <td colspan="11" class="py-12 text-center">
                                 <x-icon name="box" class="mx-auto h-10 w-10 text-slate-300" />
                                 <p class="mt-2 text-slate-500">No products found.</p>
                             </td>

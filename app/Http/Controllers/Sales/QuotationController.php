@@ -10,6 +10,8 @@ use App\Models\LeadItem;
 use App\Models\Product;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
+use App\Models\Ledger;
+use App\Models\Voucher;
 use App\Support\BuyerScore;
 use DomainException;
 use Illuminate\Http\Request;
@@ -66,6 +68,10 @@ class QuotationController extends Controller
             'quotation' => $quotation->load(['items.product', 'items.mould', 'lead.qualification', 'customer', 'assignee:id,name', 'creator:id,name', 'statusLogs.user:id,name']),
             'revisions' => $quotation->revisions()->get(),
             'followUps' => $quotation->followUps()->with('assignee:id,name')->latest('due_at')->get(),
+            'payments' => $quotation->payments()->with('mainLedger:id,name')->get(),
+            // Where a payment can be received into: cash first, then the bank accounts.
+            'moneyAccounts' => Ledger::whereIn('ledger_group', ['cash', 'bank'])->where('status', 'active')
+                ->orderByRaw("ledger_group = 'cash' desc")->orderBy('name')->get(['id', 'name', 'ledger_group']),
         ]);
     }
 
@@ -181,13 +187,21 @@ class QuotationController extends Controller
             'competitor' => ['nullable', 'string', 'max:150'],
             'po_number' => ['nullable', 'string', 'max:60'],
             'won_on' => ['nullable', 'required_if:status,won', 'date', 'before_or_equal:today'],
+            'payment_received' => ['nullable', 'boolean'],
         ], [
             'lost_reason.required_if' => 'Pick why this quotation was lost.',
             'won_on.required_if' => 'Enter the order date.',
         ]);
 
+        // Marking Won asks whether the buyer has paid anything yet.
+        $payment = $data['status'] === 'won' && $request->boolean('payment_received') ? $this->validatedPayment($request) : null;
+
         try {
-            $quotation->changeStatus($data['status'], $data, $request->user());
+            $receipt = DB::transaction(function () use ($quotation, $data, $payment, $request) {
+                $quotation->changeStatus($data['status'], $data, $request->user());
+
+                return $payment ? $quotation->receivePayment($payment, $request->user()) : null;
+            });
         } catch (DomainException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -195,9 +209,58 @@ class QuotationController extends Controller
         $message = "Quotation \"{$quotation->number()}\" marked ".$quotation->statusLabel().'.';
         if ($data['status'] === 'won') {
             $message .= " Added to {$quotation->customer->company_name}'s order history.";
+            if ($receipt) {
+                $message .= ' ₹'.\App\Support\Money::format($receipt->amount).' received — saved in Accounts as '.$receipt->code.'.';
+            }
         }
 
         return redirect()->route('sales.quotations.show', $quotation)->with('success', $message);
+    }
+
+    /** A later payment against a won order (the same popup as on Mark Won). */
+    public function payment(Request $request, Quotation $quotation)
+    {
+        if ($quotation->status !== 'won') {
+            return back()->with('error', 'Payments are recorded against won orders only.');
+        }
+
+        try {
+            $receipt = $quotation->receivePayment($this->validatedPayment($request), $request->user());
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('sales.quotations.show', $quotation)
+            ->with('success', '₹'.\App\Support\Money::format($receipt->amount)." received — saved in Accounts as {$receipt->code}.");
+    }
+
+    /** Amount, mode, which cash / bank account it went into, date and reference. */
+    protected function validatedPayment(Request $request): array
+    {
+        $data = $request->validate([
+            'payment_amount' => ['required', 'numeric', 'gt:0', 'max:1000000000'],
+            'payment_mode' => ['required', Rule::in(array_keys(Voucher::PAYMENT_MODES))],
+            'payment_ledger_id' => ['required', 'integer', Rule::exists('ledgers', 'id')->whereIn('ledger_group', ['cash', 'bank'])->where('status', 'active')],
+            'payment_date' => ['required', 'date', 'before_or_equal:today'],
+            'payment_reference' => ['nullable', 'string', 'max:60'],
+        ], [
+            'payment_amount.required' => 'Enter how much the buyer paid.',
+            'payment_ledger_id.required' => 'Pick the cash or bank account the money went into.',
+        ], [
+            'payment_amount' => 'amount received',
+            'payment_mode' => 'payment mode',
+            'payment_ledger_id' => 'received into',
+            'payment_date' => 'payment date',
+            'payment_reference' => 'reference',
+        ]);
+
+        return [
+            'amount' => $data['payment_amount'],
+            'mode' => $data['payment_mode'],
+            'ledger_id' => $data['payment_ledger_id'],
+            'date' => $data['payment_date'],
+            'reference' => $data['payment_reference'] ?? null,
+        ];
     }
 
     public function sample(Request $request, Quotation $quotation)

@@ -77,6 +77,17 @@ class SalesOrder extends Model
         return $this->hasMany(SalesOrderItem::class);
     }
 
+    /** Sale bills raised against this order in Accounts. */
+    public function productionJobs(): HasMany
+    {
+        return $this->hasMany(ProductionJob::class);
+    }
+
+    public function bills(): HasMany
+    {
+        return $this->hasMany(Voucher::class);
+    }
+
     public function logs(): HasMany
     {
         return $this->hasMany(SalesOrderLog::class);
@@ -219,6 +230,7 @@ class SalesOrder extends Model
             $this->forceFill(['decision_note' => $note, 'decided_by' => $by?->id, 'decided_at' => now()]);
             $this->moveTo('approved', $note, $by);
             $this->recordInOrderHistory($by);
+            \App\Support\Production::queueOrder($this, $by);
         });
     }
 
@@ -236,6 +248,7 @@ class SalesOrder extends Model
         DB::transaction(function () use ($by, $reason) {
             $this->moveTo('cancelled', $reason, $by);
             CustomerOrder::where('sales_order_id', $this->id)->delete();
+            \App\Support\Production::cancelOrder($this);
         });
     }
 

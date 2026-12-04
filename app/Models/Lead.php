@@ -28,6 +28,7 @@ class Lead extends Model
         'cold_call' => 'Cold Call / Field Visit',
         'walk_in' => 'Walk-in',
         'social_media' => 'Social Media',
+        'google_maps' => 'Google Maps (Lead Finder)',
         'other' => 'Other',
     ];
 

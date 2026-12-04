@@ -175,7 +175,7 @@ class UserManagementTest extends TestCase
         foreach ([
             '/dashboard', '/profile', '/admin/users', '/admin/users/create', "/admin/users/{$sub->id}/edit",
             "/admin/users/{$sub->id}/permissions", "/admin/users/{$sub->id}/permissions?copy_from={$sub->id}",
-            '/admin/designations', "/admin/designations/{$sub->designation_id}/edit", '/modules/quality',
+            '/admin/designations', "/admin/designations/{$sub->designation_id}/edit", '/modules/reports', '/production', '/quality',
         ] as $url) {
             $this->get($url)->assertOk();
         }
