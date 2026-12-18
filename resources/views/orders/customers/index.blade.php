@@ -42,22 +42,25 @@
                 @endif
             </form>
 
+            <x-list.tools list="customers" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="customers" />
                         <th>Code</th>
                         <th>Customer</th>
                         <th>GSTIN</th>
                         <th class="text-right">Credit limit (₹)</th>
                         <th class="text-right">Ledger balance (₹)</th>
                         <th class="text-center">Orders</th>
-                        <th class="text-right">Actions</th>
+                        <th>Status</th><th class="text-right">Actions</th>
                     </tr>
                     </thead>
                     <tbody>
                     @forelse ($customers as $customer)
                         <tr>
+                            <x-list.check list="customers" :id="$customer->id" />
                             <td class="font-mono text-xs font-semibold whitespace-nowrap text-navy-800">{{ $customer->code }}</td>
                             <td>
                                 <a href="{{ route('orders.customers.show', $customer) }}" class="font-semibold text-slate-800 hover:text-brand-600 hover:underline">{{ $customer->company_name }}</a>
@@ -67,6 +70,7 @@
                             <td class="text-right tabular-nums whitespace-nowrap">{{ (float) $customer->credit_limit ? Money::format($customer->credit_limit, 0) : '—' }}</td>
                             <td class="text-right tabular-nums whitespace-nowrap">{{ VoucherLines::drCr($customer->ledger?->closing()) }}</td>
                             <td class="text-center tabular-nums">{{ $customer->sales_orders_count }}</td>
+                            <td><x-list.status list="customers" :record="$customer"><span class="badge bg-slate-100 text-slate-700">{{ ucfirst($customer->status) }}</span></x-list.status></td>
                             <td>
                                 <div class="flex justify-end gap-1.5">
                                     <a href="{{ route('orders.customers.show', $customer) }}" class="btn btn-secondary btn-sm" title="View"><x-icon name="eye" class="h-4 w-4" /></a>
@@ -77,7 +81,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="py-12 text-center text-sm text-slate-500">No customers found.</td></tr>
+                        <tr><td colspan="9" class="py-12 text-center text-sm text-slate-500">No customers found.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

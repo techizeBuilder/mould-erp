@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Sales\Concerns\HandlesProductLines;
 use App\Models\Customer;
 use App\Models\FollowUp;
+use App\Models\FollowUpItem;
 use App\Models\Lead;
 use App\Models\Product;
 use App\Models\Quotation;
@@ -21,7 +22,7 @@ class FollowUpController extends Controller
     {
         $tab = $request->input('tab', 'pending');
 
-        $followUps = FollowUp::with(['lead', 'customer', 'quotation.lead', 'quotation.customer', 'product:id,name', 'assignee:id,name'])
+        $followUps = FollowUp::with(['lead', 'customer', 'quotation.lead', 'quotation.customer', 'product', 'items.product', 'assignee:id,name'])
             ->when($tab === 'pending', fn ($q) => $q->pending())
             ->when($tab === 'overdue', fn ($q) => $q->overdue())
             ->when($tab === 'today', fn ($q) => $q->dueToday())
@@ -29,7 +30,8 @@ class FollowUpController extends Controller
             ->when($tab === 'done', fn ($q) => $q->where('status', 'done'))
             ->when($request->filled('purpose'), fn ($q) => $q->where('purpose', $request->purpose))
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->type))
-            ->when($request->filled('product_id'), fn ($q) => $q->where('product_id', $request->product_id))
+            ->when($request->filled('product_id'), fn ($q) => $q->where(fn ($q) => $q->where('product_id', $request->product_id)
+                ->orWhereHas('items', fn ($i) => $i->where('product_id', $request->product_id))))
             ->when($request->input('assigned') === 'me', fn ($q) => $q->where('assigned_to', $request->user()->id))
             ->when(in_array($tab, ['done', 'all'], true), fn ($q) => $q->latest('due_at'), fn ($q) => $q->orderBy('due_at'))
             ->paginate(25)
@@ -50,7 +52,7 @@ class FollowUpController extends Controller
     public function show(FollowUp $followUp)
     {
         return view('sales.followups.show', [
-            'followUp' => $followUp->load(['lead', 'customer', 'quotation.lead', 'quotation.customer', 'product', 'assignee:id,name', 'completer:id,name']),
+            'followUp' => $followUp->load(['lead', 'customer', 'quotation.lead', 'quotation.customer', 'product', 'items.product', 'assignee:id,name', 'completer:id,name']),
         ]);
     }
 
@@ -73,7 +75,11 @@ class FollowUpController extends Controller
     {
         $followUp = new FollowUp($this->validated($request));
         $followUp->created_by = $request->user()->id;
-        $followUp->save();
+
+        DB::transaction(function () use ($request, $followUp) {
+            $followUp->save();
+            $this->syncProducts($request, $followUp);
+        });
 
         return redirect()->route('sales.followups.index')->with('success', "Follow-up with {$followUp->buyerName()} scheduled for {$followUp->due_at->format('d M, h:i A')}.");
     }
@@ -91,7 +97,12 @@ class FollowUpController extends Controller
 
     public function update(Request $request, FollowUp $followUp)
     {
-        $followUp->update($this->validated($request));
+        $data = $this->validated($request);
+
+        DB::transaction(function () use ($request, $followUp, $data) {
+            $followUp->update($data);
+            $this->syncProducts($request, $followUp);
+        });
 
         return redirect()->route('sales.followups.index')->with('success', 'Follow-up updated.');
     }
@@ -160,8 +171,61 @@ class FollowUpController extends Controller
         ];
     }
 
+    /** Adds, changes and removes the product lines, with their photos, to match the form. */
+    protected function syncProducts(Request $request, FollowUp $followUp): void
+    {
+        if (! $request->boolean('products_present')) {
+            return;
+        }
+
+        $existing = $followUp->items()->get()->keyBy('id');
+        $kept = [];
+        $stale = [];
+
+        foreach ($request->input('products', []) as $i => $row) {
+            $item = $existing->get((int) ($row['id'] ?? 0)) ?? new FollowUpItem;
+            $old = $item->image_path;
+
+            $item->fill([
+                'product_id' => $row['product_id'] ?? null,
+                'name' => empty($row['product_id']) ? ($row['name'] ?? null) : null,
+                'quantity' => $row['quantity'] ?? null,
+                'note' => $row['note'] ?? null,
+            ]);
+
+            if ($request->hasFile("products.$i.image")) {
+                $item->image_path = $request->file("products.$i.image")->store('followups', 'public');
+            } elseif (! empty($row['remove_image'])) {
+                $item->image_path = null;
+            }
+
+            $followUp->items()->save($item);
+            $kept[] = $item->id;
+
+            if ($old !== $item->image_path) {
+                $stale[] = $old;
+            }
+        }
+
+        foreach ($existing->except($kept) as $gone) {
+            $stale[] = $gone->image_path;
+            $gone->delete();
+        }
+
+        // The first catalogue product stays on the follow-up itself, for lists and the next follow-up.
+        $followUp->forceFill(['product_id' => $followUp->items()->whereNotNull('product_id')->value('product_id')])->save();
+
+        // Only after commit: a rolled-back save must keep the old files.
+        DB::afterCommit(fn () => array_map(FollowUpItem::deleteFileIfUnused(...), $stale));
+    }
+
     protected function validated(Request $request): array
     {
+        // Rows left completely empty are ignored rather than rejected.
+        $request->merge(['products' => collect($request->input('products', []))->filter(
+            fn ($row, $i) => $request->hasFile("products.$i.image") || collect($row)->except('remove_image')->filter(fn ($v) => filled($v))->isNotEmpty()
+        )->all()]);
+
         $table = ['lead' => 'leads', 'quotation' => 'quotations', 'customer' => 'customers'];
 
         $request->validate([
@@ -173,10 +237,20 @@ class FollowUpController extends Controller
             'product_id' => ['nullable', 'integer', 'exists:products,id'],
             'assigned_to' => ['nullable', 'integer', 'exists:users,id'],
             'agenda' => ['nullable', 'string', 'max:1000'],
+            'products' => ['array', 'max:20'],
+            'products.*.id' => ['nullable', 'integer'],
+            'products.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
+            'products.*.name' => ['nullable', 'required_without:products.*.product_id', 'string', 'max:150'],
+            'products.*.quantity' => ['nullable', 'integer', 'min:1', 'max:1000000000'],
+            'products.*.note' => ['nullable', 'string', 'max:255'],
+            'products.*.image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'related_id.required' => 'Pick who this follow-up is with.',
+            'products.*.name.required_without' => 'Pick a product or type its name.',
         ], [
             'due_at' => 'follow-up date',
+            'products.*.image' => 'product image',
+            'products.*.quantity' => 'quantity',
         ]);
 
         $id = $request->integer('related_id');

@@ -157,6 +157,10 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::put('/profile/password', [ProfileController::class, 'password'])->name('profile.password');
 
     // ERP modules — each one checks the user's "show" right.
+    // Row status dropdowns and bulk status / delete on list pages; rights are checked per list.
+    Route::post('list-actions/{list}/bulk', [\App\Http\Controllers\ListActionController::class, 'bulk'])->name('list-actions.bulk');
+    Route::patch('list-actions/{list}/{id}/status', [\App\Http\Controllers\ListActionController::class, 'status'])->whereNumber('id')->name('list-actions.status');
+
     Route::get('/modules/{module}', [ModuleController::class, 'show'])->name('modules.show');
 
     // Masters — every action is gated by the matching right on its module.
@@ -345,6 +349,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('users/{user}/permissions', [PermissionController::class, 'edit'])->name('users.permissions.edit');
         Route::put('users/{user}/permissions', [PermissionController::class, 'update'])->name('users.permissions.update');
 
+        Route::post('designations/bulk', [DesignationController::class, 'bulk'])->name('designations.bulk');
+        Route::patch('designations/{designation}/status', [DesignationController::class, 'updateStatus'])->name('designations.status');
         Route::resource('designations', DesignationController::class)->except(['show', 'create']);
 
         // Settings: company details, logo, email (SMTP), WhatsApp Business API and OpenAI key.

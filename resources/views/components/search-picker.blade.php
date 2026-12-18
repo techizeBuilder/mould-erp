@@ -4,14 +4,18 @@
     On a pick it fires a bubbling "picker:select" event whose detail is the whole JSON row, and on
     "Change" a "picker:clear" event. Pickers added later (e.g. a new line) start with window.initSearchPicker(el).
 --}}
-@props(['name' => null, 'url', 'value' => null, 'title' => null, 'meta' => null, 'label' => null, 'placeholder' => 'Type to search…', 'empty' => 'No matches found.', 'disabled' => false, 'inputId' => null])
+@props(['name' => null, 'url', 'value' => null, 'title' => null, 'meta' => null, 'label' => null, 'placeholder' => 'Type to search…', 'empty' => 'No matches found.', 'disabled' => false, 'inputId' => null, 'image' => false])
+{{-- Thumbnails: rows with an "image" key get one (null = placeholder); `image` is the current choice's, false for none. --}}
 @php $id = $inputId ?? 'picker-'.preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) ($name ?: uniqid())); @endphp
 <div {{ $attributes->class('relative') }} data-search-picker data-url="{{ $url }}" data-empty="{{ $empty }}">
     @if ($label)<label for="{{ $id }}" class="form-label">{!! $label !!}</label>@endif
     @if ($name)<input type="hidden" name="{{ $name }}" value="{{ $value }}" data-picker-value @disabled($disabled)>@endif
 
     <div class="{{ $value ? '' : 'hidden' }} flex items-center justify-between gap-3 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2" data-picker-chip>
-        <div class="min-w-0">
+        <span class="{{ $image === false ? 'hidden' : 'flex' }} h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white text-[10px] text-slate-400" data-picker-thumb>
+            @if ($image)<img src="{{ $image }}" alt="" class="h-full w-full object-contain">@else No image @endif
+        </span>
+        <div class="min-w-0 flex-1">
             <div class="truncate text-sm font-semibold text-slate-800" data-picker-title>{{ $title }}</div>
             <div class="truncate text-xs text-slate-500" data-picker-meta>{{ $meta }}</div>
         </div>
@@ -39,6 +43,7 @@
 
             const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
             const close = () => list.classList.add('hidden');
+            const thumb = (url) => url ? `<img src="${esc(url)}" alt="" class="h-full w-full object-contain">` : 'No image';
 
             const load = async () => {
                 const mine = ++seq;
@@ -52,9 +57,10 @@
                     if (mine !== seq) return;
                     rows = data;
                     list.innerHTML = rows.length
-                        ? rows.map((r, i) => `<li><button type="button" class="block w-full px-3 py-2 text-left hover:bg-brand-50" data-index="${i}">
-                              <span class="flex items-center gap-2 text-sm font-semibold text-slate-800">${esc(r.title)}${r.badge ? `<span class="badge bg-slate-100 text-slate-600">${esc(r.badge)}</span>` : ''}</span>
-                              <span class="block text-xs text-slate-500">${esc(r.meta)}</span></button></li>`).join('')
+                        ? rows.map((r, i) => `<li><button type="button" class="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-brand-50" data-index="${i}">
+                              ${'image' in r ? `<span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white text-[10px] text-slate-400">${thumb(r.image)}</span>` : ''}
+                              <span class="min-w-0 flex-1"><span class="flex items-center gap-2 text-sm font-semibold text-slate-800">${esc(r.title)}${r.badge ? `<span class="badge bg-slate-100 text-slate-600">${esc(r.badge)}</span>` : ''}</span>
+                              <span class="block text-xs text-slate-500">${esc(r.meta)}</span></span></button></li>`).join('')
                         : `<li class="px-3 py-2 text-sm text-slate-500">${esc(box.dataset.empty)}</li>`;
                 } catch (e) {
                     list.innerHTML = '<li class="px-3 py-2 text-sm text-red-600">Search failed. Please try again.</li>';
@@ -72,6 +78,10 @@
                 if (hidden) hidden.value = row.id ?? '';
                 q('[data-picker-title]').textContent = row.title;
                 q('[data-picker-meta]').textContent = row.meta ?? '';
+                const picture = q('[data-picker-thumb]');
+                picture.classList.toggle('hidden', !('image' in row));
+                picture.classList.toggle('flex', 'image' in row);
+                picture.innerHTML = thumb(row.image);
                 chip.classList.remove('hidden');
                 search.classList.add('hidden');
                 close();

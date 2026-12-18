@@ -29,7 +29,7 @@ class RetentionController extends Controller
             ->when($request->filled('search'), function ($q) use ($request) {
                 $term = '%'.$request->search.'%';
                 $q->where(fn ($q) => $q->where('code', 'like', $term)->orWhere('company_name', 'like', $term)
-                    ->orWhere('contact_person', 'like', $term)->orWhere('phone', 'like', $term)->orWhere('city', 'like', $term));
+                    ->orWhere('contact_person', 'like', $term)->orWhere('alt_phone', 'like', $term)->orWhere('phone', 'like', $term)->orWhere('city', 'like', $term));
             })
             ->when($request->filled('industry'), fn ($q) => $q->where('industry', $request->industry))
             ->when($request->filled('product_id'), fn ($q) => $q->whereHas('orders', fn ($o) => $o->where('product_id', $request->product_id)))

@@ -17,6 +17,7 @@ trait HandlesCustomerDetails
             'company_name' => ['required', 'string', 'max:255'],
             'contact_person' => ['nullable', 'string', 'max:100'],
             'phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{7,20}$/'],
+            'alt_phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{7,20}$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'city' => ['nullable', 'string', 'max:100'],
             'state' => ['nullable', 'string', 'max:100'],
@@ -37,6 +38,7 @@ trait HandlesCustomerDetails
     {
         return [
             'phone.regex' => 'Enter a valid mobile number.',
+            'alt_phone.regex' => 'Enter a valid alternate mobile number.',
             'gstin.regex' => 'GSTIN must look like 27ABCDE1234F1Z5.',
         ];
     }
@@ -54,7 +56,7 @@ trait HandlesCustomerDetails
     protected function customerData(Request $request): array
     {
         return $request->only([
-            'company_name', 'contact_person', 'phone', 'email', 'city', 'state', 'address', 'industry',
+            'company_name', 'contact_person', 'phone', 'alt_phone', 'email', 'city', 'state', 'address', 'industry',
             'buyer_type', 'payment_terms', 'source', 'reorder_cycle_days', 'assigned_to', 'status', 'remarks',
         ]) + ['gstin' => $request->filled('gstin') ? strtoupper($request->gstin) : null];
     }

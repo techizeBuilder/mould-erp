@@ -43,6 +43,7 @@
                 <button class="btn btn-secondary">Filter</button>
             </form>
 
+            <x-list.tools list="items" />
             <form method="POST" action="{{ route('inventory.items.send-to-purchase', request()->only(['low', 'kind', 'q'])) }}" data-bulk-form>
                 @csrf
                 <div class="overflow-x-auto">
@@ -50,14 +51,14 @@
                         <thead>
                         <tr>
                             <th class="w-8"><input type="checkbox" data-check-all aria-label="Select all"></th>
-                            <th>Item</th><th>Kind</th><th class="text-right">In stock</th><th class="text-right">Reorder level</th><th class="text-right">On order</th><th></th>
+                            <th>Item</th><th>Kind</th><th class="text-right">In stock</th><th class="text-right">Reorder level</th><th class="text-right">On order</th><th>Status</th><th></th>
                         </tr>
                         </thead>
                         <tbody>
                         @forelse ($items as $item)
                             @php $low = $item->isLow(); @endphp
                             <tr class="{{ $low ? 'bg-orange-50/60' : '' }}">
-                                <td><input type="checkbox" name="ids[]" value="{{ $item->id }}" aria-label="Select {{ $item->name }}" @disabled(! $item->isBought())></td>
+                                <td><input type="checkbox" name="ids[]" value="{{ $item->id }}" aria-label="Select {{ $item->name }}" data-list-check class="h-4 w-4 accent-brand-600"></td>
                                 <td>
                                     <a href="{{ route('inventory.items.show', $item) }}" class="font-semibold text-slate-800 hover:text-brand-600 hover:underline">{{ $item->name }}</a>
                                     <div class="text-xs text-slate-500"><span class="font-mono">{{ $item->code }}</span>@if ($item->material) · {{ $item->material }}@endif @if ($item->status !== 'active') · Inactive @endif</div>
@@ -68,6 +69,7 @@
                                 </td>
                                 <td class="text-right tabular-nums text-slate-600">{{ (float) $item->reorder_level ? StockItem::qty($item->reorder_level) : '—' }}</td>
                                 <td class="text-right tabular-nums text-sky-700">{{ (float) $item->on_order ? StockItem::qty($item->on_order) : '—' }}</td>
+                                <td><x-list.status list="items" :record="$item"><span class="badge bg-slate-100 text-slate-700">{{ ucfirst($item->status) }}</span></x-list.status></td>
                                 <td class="text-right">
                                     @module('inventory', 'create')
                                         <div class="flex justify-end gap-1">
@@ -78,7 +80,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="py-8 text-center text-sm text-slate-500">No stock items match.</td></tr>
+                            <tr><td colspan="8" class="py-8 text-center text-sm text-slate-500">No stock items match.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -94,11 +96,3 @@
         </div>
     </div>
 @endsection
-
-@push('scripts')
-<script>
-    document.querySelector('[data-check-all]')?.addEventListener('change', (e) => {
-        document.querySelectorAll('[data-bulk-form] input[name="ids[]"]:not(:disabled)').forEach((box) => { box.checked = e.target.checked; });
-    });
-</script>
-@endpush

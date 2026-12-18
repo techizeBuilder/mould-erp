@@ -50,10 +50,12 @@
                 @endif
             </form>
 
+            <x-list.tools list="moulds" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="moulds" />
                         <th class="w-14"></th>
                         <th>Serial no.</th>
                         <th>Mould</th>
@@ -72,6 +74,7 @@
                     <tbody>
                     @forelse ($moulds as $mould)
                         <tr>
+                            <x-list.check list="moulds" :id="$mould->id" />
                             <td>
                                 <div class="flex h-10 w-10 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50">
                                     @if ($mould->imageUrl())
@@ -104,7 +107,7 @@
                             <td class="text-center tabular-nums">{{ $mould->cavities }}</td>
                             <td class="text-center tabular-nums">{{ $mould->machines_count }}</td>
                             <td class="text-center tabular-nums">{{ $mould->products_count }}</td>
-                            <td><span class="badge whitespace-nowrap {{ $mould->statusTone() }}">{{ $mould->statusLabel() }}</span></td>
+                            <td><x-list.status list="moulds" :record="$mould"><span class="badge whitespace-nowrap {{ $mould->statusTone() }}">{{ $mould->statusLabel() }}</span></x-list.status></td>
                             <td>
                                 <div class="flex justify-end gap-1.5">
                                     <a href="{{ route('masters.moulds.show', $mould) }}" class="btn btn-secondary btn-sm" title="View"><x-icon name="eye" class="h-4 w-4" /></a>
@@ -123,7 +126,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="13" class="py-12 text-center">
+                            <td colspan="14" class="py-12 text-center">
                                 <x-icon name="cube" class="mx-auto h-10 w-10 text-slate-300" />
                                 <p class="mt-2 text-slate-500">No moulds found.</p>
                             </td>

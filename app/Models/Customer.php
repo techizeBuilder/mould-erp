@@ -24,7 +24,7 @@ class Customer extends Model
     ];
 
     protected $fillable = [
-        'company_name', 'contact_person', 'phone', 'email', 'city', 'state', 'address', 'shipping_address', 'gstin', 'pan', 'industry',
+        'company_name', 'contact_person', 'phone', 'alt_phone', 'email', 'city', 'state', 'address', 'shipping_address', 'gstin', 'pan', 'industry',
         'buyer_type', 'payment_terms', 'credit_limit', 'credit_days', 'source', 'reorder_cycle_days', 'assigned_to', 'status', 'remarks',
     ];
 
@@ -121,7 +121,7 @@ class Customer extends Model
 
         if (! $customer) {
             $qualification = $lead->qualification;
-            $customer = new self($lead->only(['company_name', 'contact_person', 'phone', 'email', 'city', 'state', 'address', 'gstin', 'industry', 'source', 'assigned_to']) + [
+            $customer = new self($lead->only(['company_name', 'contact_person', 'phone', 'alt_phone', 'email', 'city', 'state', 'address', 'gstin', 'industry', 'source', 'assigned_to']) + [
                 'buyer_type' => $qualification?->buyer_type,
                 'payment_terms' => $qualification?->payment_terms,
                 'status' => 'active',

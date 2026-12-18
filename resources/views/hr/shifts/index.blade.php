@@ -84,10 +84,12 @@
                     <a href="{{ route('hr.shifts.create') }}" class="btn btn-primary btn-sm"><x-icon name="plus" class="h-4 w-4" /> Add Shift</a>
                 @endmodule
             </div>
+            <x-list.tools list="shifts" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="shifts" />
                         <th>Shift</th>
                         <th>Timing</th>
                         <th class="text-right">Break</th>
@@ -101,13 +103,14 @@
                     <tbody>
                     @forelse ($shifts as $shift)
                         <tr>
+                            <x-list.check list="shifts" :id="$shift->id" />
                             <td><span class="badge {{ $shift->tone() }}">{{ $shift->name }}</span></td>
                             <td class="whitespace-nowrap">{{ $shift->timing() }}</td>
                             <td class="text-right tabular-nums">{{ $shift->break_minutes }} min</td>
                             <td class="text-right tabular-nums">{{ $shift->hoursLabel() }}</td>
                             <td class="text-right tabular-nums">{{ $shift->grace_minutes }} min</td>
                             <td class="text-center tabular-nums">{{ $shift->employees_count }}</td>
-                            <td><span class="badge {{ $shift->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600' }}">{{ $shift->is_active ? 'Active' : 'Inactive' }}</span></td>
+                            <td><x-list.status list="shifts" :record="$shift"><span class="badge {{ $shift->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600' }}">{{ $shift->is_active ? 'Active' : 'Inactive' }}</span></x-list.status></td>
                             <td>
                                 <div class="flex justify-end gap-1.5">
                                     @module('hr_shifts', 'edit')
@@ -123,7 +126,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="py-10 text-center text-sm text-slate-500">No shifts yet — add e.g. Day (08:00–20:00) and Night (20:00–08:00).</td></tr>
+                        <tr><td colspan="9" class="py-10 text-center text-sm text-slate-500">No shifts yet — add e.g. Day (08:00–20:00) and Night (20:00–08:00).</td></tr>
                     @endforelse
                     </tbody>
                 </table>

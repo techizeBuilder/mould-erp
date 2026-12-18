@@ -56,6 +56,7 @@
 
                 <x-form.input name="contact_person" label="Contact person" :value="$lead->contact_person" maxlength="100" />
                 <x-form.input name="phone" label="Mobile" :value="$lead->phone" required maxlength="20" />
+                <x-form.input name="alt_phone" label="Alternate mobile" :value="$lead->alt_phone" maxlength="20" />
                 <x-form.input name="email" label="Email" type="email" :value="$lead->email" maxlength="255" />
 
                 <x-form.input name="city" label="City" :value="$lead->city" maxlength="100" />
@@ -69,6 +70,8 @@
                 </div>
             </div>
         </div>
+
+        @include('sales.leads._contacts')
 
         @include('sales._product-lines', ['mode' => 'lead'])
 

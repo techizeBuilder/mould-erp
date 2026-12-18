@@ -38,7 +38,7 @@ class SubAdminController extends Controller
     {
         return view('admin.users.create', [
             'user' => new User(['is_active' => true]),
-            'designations' => Designation::orderBy('name')->get(),
+            'designations' => Designation::selectable()->orderBy('name')->get(),
         ]);
     }
 
@@ -69,7 +69,7 @@ class SubAdminController extends Controller
 
         return view('admin.users.edit', [
             'user' => $user,
-            'designations' => Designation::orderBy('name')->get(),
+            'designations' => Designation::selectable($user->designation_id)->orderBy('name')->get(),
         ]);
     }
 
@@ -112,10 +112,11 @@ class SubAdminController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user?->id)],
             'phone' => ['nullable', 'string', 'max:20'],
-            'designation_id' => ['required', 'exists:designations,id'],
+            'designation_id' => ['required', Rule::in(Designation::selectable($user?->designation_id)->pluck('id'))],
             'password' => [$user ? 'nullable' : 'required', 'confirmed', Password::min(8)->letters()->numbers()],
         ], [
             'designation_id.required' => 'Please select a designation.',
+            'designation_id.in' => 'Please select an active designation.',
         ]);
 
         $data['is_active'] = $request->boolean('is_active');

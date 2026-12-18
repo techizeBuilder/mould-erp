@@ -26,11 +26,13 @@
         <div class="card">
             <div class="card-header"><h2 class="card-title">Payroll runs</h2></div>
             @module('hr_payroll', 'view')
+                <x-list.tools list="payroll" />
                 <div class="overflow-x-auto">
                     <table class="table-classic">
                         <thead>
                         <tr>
-                            <th>Month</th>
+                            <x-list.check-all list="payroll" />
+                        <th>Month</th>
                             <th class="text-center">Employees</th>
                             <th class="text-right">Gross</th>
                             <th class="text-right">Deductions</th>
@@ -42,6 +44,7 @@
                         <tbody>
                         @forelse ($runs as $run)
                             <tr>
+                                <x-list.check list="payroll" :id="$run->id" />
                                 <td><a href="{{ route('hr.payroll.show', $run) }}" class="font-semibold text-slate-800 hover:text-brand-600 hover:underline">{{ $run->label() }}</a></td>
                                 <td class="text-center tabular-nums">{{ $run->payslips_count }}</td>
                                 <td class="text-right tabular-nums">₹{{ Money::format($run->payslips_sum_gross_earnings, 0) }}</td>
@@ -56,7 +59,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="py-10 text-center text-sm text-slate-500">No payroll generated yet.</td></tr>
+                            <tr><td colspan="8" class="py-10 text-center text-sm text-slate-500">No payroll generated yet.</td></tr>
                         @endforelse
                         </tbody>
                     </table>

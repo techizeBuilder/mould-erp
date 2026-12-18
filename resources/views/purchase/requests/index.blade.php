@@ -61,6 +61,7 @@
                     @endmodule
                 </div>
             </div>
+            <x-list.tools list="purchase-requests" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
@@ -72,7 +73,7 @@
                     <tbody>
                     @forelse ($requests as $r)
                         <tr>
-                            <td>@if ($r->status === 'open')<input type="checkbox" name="ids[]" value="{{ $r->id }}" form="bulk-order" aria-label="Select {{ $r->code }}">@endif</td>
+                            <td>@if ($r->status === 'open')<input type="checkbox" name="ids[]" value="{{ $r->id }}" form="bulk-order" data-list-check aria-label="Select {{ $r->code }}">@elseif ($r->status === 'ordered')<input type="checkbox" value="{{ $r->id }}" data-list-check aria-label="Select {{ $r->code }}">@endif</td>
                             <td class="whitespace-nowrap"><span class="font-mono text-xs font-semibold">{{ $r->code }}</span><div class="text-xs text-slate-500">{{ $r->created_at->format('d M Y') }}</div></td>
                             <td>
                                 @module('inventory', 'view')
@@ -99,7 +100,7 @@
                                 @endif
                                 @if ($r->note)<div class="max-w-xs text-xs text-slate-500">{{ $r->note }}</div>@endif
                             </td>
-                            <td><span class="badge {{ $r->statusTone() }}">{{ $r->statusLabel() }}</span></td>
+                            <td><x-list.status list="purchase-requests" :record="$r"><span class="badge {{ $r->statusTone() }}">{{ $r->statusLabel() }}</span></x-list.status></td>
                             <td class="text-sm">{{ $r->supplier?->name ?? '—' }}@if ($r->expected_on)<div class="text-xs text-slate-500">by {{ $r->expected_on->format('d M Y') }}</div>@endif @if ($r->rate)<div class="text-xs text-slate-500">@ ₹{{ (float) $r->rate }}</div>@endif</td>
                             <td class="text-right">
                                 @if (in_array($r->status, ['open', 'ordered'], true))
@@ -154,11 +155,3 @@
         </div>
     </div>
 @endsection
-
-@push('scripts')
-<script>
-    document.querySelector('[data-check-all]')?.addEventListener('change', (e) => {
-        document.querySelectorAll('input[name="ids[]"][form="bulk-order"]').forEach((box) => { box.checked = e.target.checked; });
-    });
-</script>
-@endpush

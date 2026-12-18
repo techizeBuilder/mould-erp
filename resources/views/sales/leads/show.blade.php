@@ -47,6 +47,7 @@
                 <x-detail label="Industry">{{ $lead->industryLabel() }}</x-detail>
                 <x-detail label="Contact person">{{ $lead->contact_person }}</x-detail>
                 <x-detail label="Mobile">{{ $lead->phone }}</x-detail>
+                <x-detail label="Alternate mobile">{{ $lead->alt_phone }}</x-detail>
                 <x-detail label="Email">{{ $lead->email }}</x-detail>
                 <x-detail label="City / state">{{ collect([$lead->city, $lead->state])->filter()->join(', ') }}</x-detail>
                 <x-detail label="GSTIN">{{ $lead->gstin }}</x-detail>
@@ -62,6 +63,13 @@
                         @else
                             {{ $lead->customer->code }}
                         @endmodule
+                    </x-detail>
+                @endif
+                @if ($lead->contacts->isNotEmpty())
+                    <x-detail label="Owner / manager contacts" class="sm:col-span-2 lg:col-span-4">
+                        @foreach ($lead->contacts as $contact)
+                            <div class="mb-1"><span class="badge mr-1 bg-slate-100 text-slate-700">{{ $contact->roleLabel() }}</span> {{ $contact->name }} · <a href="tel:{{ $contact->phone }}" class="text-brand-600 hover:underline">{{ $contact->phone }}</a></div>
+                        @endforeach
                     </x-detail>
                 @endif
                 @if ($lead->address)

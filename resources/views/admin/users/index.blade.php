@@ -34,11 +34,13 @@
             @endif
         </form>
 
+        <x-list.tools list="users" />
         <div class="overflow-x-auto">
             <table class="table-classic">
                 <thead>
                 <tr>
-                    <th>Sub-Admin</th>
+                    <x-list.check-all list="users" />
+                        <th>Sub-Admin</th>
                     <th>Designation</th>
                     <th>Phone</th>
                     <th>Modules</th>
@@ -50,6 +52,7 @@
                 <tbody>
                 @forelse ($users as $u)
                     <tr>
+                        <x-list.check list="users" :id="$u->id" />
                         <td>
                             <div class="flex items-center gap-3">
                                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-800 text-xs font-bold text-white">{{ $u->initials() }}</span>
@@ -63,13 +66,7 @@
                         <td class="whitespace-nowrap">{{ $u->phone ?: '—' }}</td>
                         <td class="tabular-nums">{{ $u->modules_count }} / {{ count(config('modules')) }}</td>
                         <td>
-                            <form method="POST" action="{{ route('admin.users.toggle-status', $u) }}">
-                                @csrf @method('PATCH')
-                                <button title="Click to {{ $u->is_active ? 'deactivate' : 'activate' }}"
-                                        class="badge cursor-pointer {{ $u->is_active ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}">
-                                    {{ $u->is_active ? 'Active' : 'Inactive' }}
-                                </button>
-                            </form>
+                            <x-list.status list="users" :record="$u"><span class="badge bg-slate-100 text-slate-600">{{ $u->is_active ? 'Active' : 'Inactive' }}</span></x-list.status>
                         </td>
                         <td class="text-xs whitespace-nowrap text-slate-500">{{ $u->last_login_at?->diffForHumans() ?? 'Never' }}</td>
                         <td>
@@ -85,7 +82,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="py-12 text-center">
+                        <td colspan="8" class="py-12 text-center">
                             <x-icon name="users" class="mx-auto h-10 w-10 text-slate-300" />
                             <p class="mt-2 text-slate-500">No sub-admins found.</p>
                         </td>

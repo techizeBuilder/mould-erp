@@ -58,10 +58,12 @@
                 @endif
             </form>
 
+            <x-list.tools list="sales-orders" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="sales-orders" />
                         <th>Order</th>
                         <th>Customer</th>
                         <th>Products</th>
@@ -74,6 +76,7 @@
                     <tbody>
                     @forelse ($orders as $order)
                         <tr>
+                            <x-list.check list="sales-orders" :id="$order->id" />
                             <td class="whitespace-nowrap">
                                 <a href="{{ route('orders.sales.show', $order) }}" class="font-mono text-xs font-semibold text-navy-800 hover:underline">{{ $order->code }}</a>
                                 <div class="text-xs text-slate-500">{{ $order->order_date->format('d M Y') }}</div>
@@ -101,7 +104,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="py-12 text-center text-sm text-slate-500">No sales orders found.</td></tr>
+                        <tr><td colspan="8" class="py-12 text-center text-sm text-slate-500">No sales orders found.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

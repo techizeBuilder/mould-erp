@@ -64,10 +64,12 @@
                 @endif
             </form>
 
+            <x-list.tools list="quotations" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="quotations" />
                         <th>Quotation</th>
                         <th>Buyer</th>
                         <th>Products</th>
@@ -82,6 +84,7 @@
                     @forelse ($quotations as $q)
                         @php $next = $q->followUps->first(); @endphp
                         <tr>
+                            <x-list.check list="quotations" :id="$q->id" />
                             <td class="whitespace-nowrap">
                                 <a href="{{ route('sales.quotations.show', $q) }}" class="font-mono text-xs font-semibold text-navy-800 hover:underline">{{ $q->number() }}</a>
                                 <div class="text-xs text-slate-500">{{ $q->quote_date->format('d M Y') }}</div>
@@ -106,11 +109,11 @@
                                     <span class="text-slate-400">—</span>
                                 @endif
                             </td>
-                            <td><span class="badge {{ $q->statusTone() }}">{{ $q->statusLabel() }}</span></td>
+                            <td><x-list.status list="quotations" :record="$q"><span class="badge {{ $q->statusTone() }}">{{ $q->statusLabel() }}</span></x-list.status></td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-12 text-center text-sm text-slate-500">
+                            <td colspan="9" class="py-12 text-center text-sm text-slate-500">
                                 No quotations found.
                                 @module('sales_quotations', 'create')<a href="{{ route('sales.quotations.create') }}" class="font-semibold text-brand-600 hover:underline">Create the first one</a>.@endmodule
                             </td>

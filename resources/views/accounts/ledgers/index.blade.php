@@ -53,20 +53,23 @@
                 @endif
             </form>
 
+            <x-list.tools list="ledgers" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="ledgers" />
                         <th>Code</th>
                         <th>Account</th>
                         <th>Type</th>
                         <th class="text-right">Where it stands</th>
-                        <th class="text-right">Actions</th>
+                        <th>Status</th><th class="text-right">Actions</th>
                     </tr>
                     </thead>
                     <tbody>
                     @forelse ($ledgers as $ledger)
                         <tr>
+                            <x-list.check list="ledgers" :id="$ledger->id" />
                             <td class="font-mono text-xs font-semibold whitespace-nowrap text-navy-800">{{ $ledger->code }}</td>
                             <td>
                                 <a href="{{ route('accounts.ledgers.show', $ledger) }}" class="font-semibold text-slate-800 hover:text-brand-600 hover:underline">{{ $ledger->name }}</a>
@@ -74,6 +77,7 @@
                             </td>
                             <td>{{ $ledger->groupLabel() }}</td>
                             <td class="text-right font-semibold whitespace-nowrap {{ $ledger->balanceTone($ledger->closing()) }}">{{ $ledger->balanceText($ledger->closing()) }}</td>
+                            <td><x-list.status list="ledgers" :record="$ledger"><span class="badge bg-slate-100 text-slate-700">{{ ucfirst($ledger->status) }}</span></x-list.status></td>
                             <td>
                                 <div class="flex justify-end gap-1.5">
                                     <a href="{{ route('accounts.ledgers.show', $ledger) }}" class="btn btn-secondary btn-sm" title="Statement"><x-icon name="eye" class="h-4 w-4" /></a>
@@ -84,7 +88,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="py-12 text-center text-sm text-slate-500">No accounts found.</td></tr>
+                        <tr><td colspan="7" class="py-12 text-center text-sm text-slate-500">No accounts found.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

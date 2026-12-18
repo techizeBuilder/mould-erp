@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /**
  * A scheduled contact with a buyer, about a lead, a quotation or a customer.
@@ -65,6 +67,30 @@ class FollowUp extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (FollowUp $followUp) {
+            $paths = $followUp->items()->pluck('image_path')->filter();
+            $followUp->items()->delete();
+            $paths->each(fn (string $path) => FollowUpItem::deleteFileIfUnused($path));
+        });
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(FollowUpItem::class)->orderBy('id');
+    }
+
+    /** The products discussed. Follow-ups booked with just one product have no item rows. */
+    public function lines(): Collection
+    {
+        if ($this->items->isNotEmpty() || ! $this->product) {
+            return $this->items->toBase();
+        }
+
+        return collect([(new FollowUpItem(['product_id' => $this->product_id]))->setRelation('product', $this->product)]);
     }
 
     public function product(): BelongsTo
@@ -128,6 +154,7 @@ class FollowUp extends Model
         $next = new self($attributes + $this->only(['lead_id', 'quotation_id', 'customer_id', 'product_id', 'type', 'purpose', 'assigned_to']));
         $next->created_by = $by?->id;
         $next->save();
+        $next->items()->createMany($this->items->map->only(['product_id', 'name', 'quantity', 'note', 'image_path'])->all());
 
         return $next;
     }

@@ -23,7 +23,8 @@ class LeadController extends Controller
             ->when($request->filled('search'), function ($q) use ($request) {
                 $term = '%'.$request->search.'%';
                 $q->where(fn ($q) => $q->where('code', 'like', $term)->orWhere('company_name', 'like', $term)
-                    ->orWhere('contact_person', 'like', $term)->orWhere('phone', 'like', $term)->orWhere('city', 'like', $term));
+                    ->orWhere('contact_person', 'like', $term)->orWhere('phone', 'like', $term)->orWhere('city', 'like', $term)->orWhere('alt_phone', 'like', $term)
+                    ->orWhereHas('contacts', fn ($c) => $c->where('name', 'like', $term)->orWhere('phone', 'like', $term)));
             })
             ->when($request->filled('source'), fn ($q) => $q->where('source', $request->source))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
@@ -46,7 +47,7 @@ class LeadController extends Controller
     public function show(Lead $lead)
     {
         return view('sales.leads.show', [
-            'lead' => $lead->load(['items.product', 'items.mould', 'qualification', 'customer', 'assignee:id,name', 'creator:id,name']),
+            'lead' => $lead->load(['contacts', 'items.product', 'items.mould', 'qualification', 'customer', 'assignee:id,name', 'creator:id,name']),
             'quotations' => $lead->quotations()->current()->latest('id')->get(),
             'followUps' => $lead->followUps()->with('assignee:id,name', 'product:id,name')->latest('due_at')->get(),
         ]);
@@ -68,6 +69,7 @@ class LeadController extends Controller
             $lead->created_by = $request->user()->id;
             $lead->save();
             $this->syncItems($lead, $request->input('items'));
+            $this->syncContacts($request, $lead);
 
             return $lead;
         });
@@ -91,6 +93,7 @@ class LeadController extends Controller
             $lead->update($data);
             $lead->items()->delete();
             $this->syncItems($lead, $request->input('items'));
+            $this->syncContacts($request, $lead);
         });
 
         return redirect()->route('sales.leads.show', $lead)->with('success', "Lead \"{$lead->code}\" updated.");
@@ -102,6 +105,7 @@ class LeadController extends Controller
             return back()->with('error', "{$lead->code} has quotations, so it can't be deleted. Mark it Lost instead.");
         }
 
+        $lead->contacts()->delete();
         $lead->delete();
 
         return redirect()->route('sales.leads.index')->with('success', "Lead \"{$lead->code}\" deleted.");
@@ -116,8 +120,8 @@ class LeadController extends Controller
         $term = trim((string) $request->query('q', ''));
         $like = '%'.$term.'%';
         $match = fn ($q) => $q->where(fn ($q) => $q->where('company_name', 'like', $like)->orWhere('contact_person', 'like', $like)
-            ->orWhere('phone', 'like', $like)->orWhere('email', 'like', $like)->orWhere('gstin', 'like', $like));
-        $fields = ['company_name', 'contact_person', 'phone', 'email', 'city', 'state', 'address', 'gstin', 'industry'];
+            ->orWhere('phone', 'like', $like)->orWhere('alt_phone', 'like', $like)->orWhere('email', 'like', $like)->orWhere('gstin', 'like', $like));
+        $fields = ['company_name', 'contact_person', 'phone', 'alt_phone', 'email', 'city', 'state', 'address', 'gstin', 'industry'];
         $row = fn ($buyer, string $badge) => [
             'id' => null,
             'title' => $buyer->company_name,
@@ -152,6 +156,7 @@ class LeadController extends Controller
                 'title' => $p->name,
                 'badge' => $p->typeLabel(),
                 'meta' => collect([$p->code, $p->bill_name])->filter()->join(' · '),
+                'image' => $p->imageUrl(),
             ]));
     }
 
@@ -175,13 +180,31 @@ class LeadController extends Controller
         ] + $this->productLineOptions();
     }
 
+    /** Replaces the lead's extra contacts with the rows on the form. */
+    protected function syncContacts(Request $request, Lead $lead): void
+    {
+        if ($request->boolean('contacts_present')) {
+            $lead->contacts()->delete();
+            $lead->contacts()->createMany(array_values($request->input('contacts', [])));
+        }
+    }
+
     protected function validated(Request $request, ?Lead $lead = null): array
     {
+        // A contact row with neither name nor number is just an unused row.
+        $request->merge(['contacts' => collect($request->input('contacts', []))
+            ->filter(fn ($row) => filled($row['name'] ?? null) || filled($row['phone'] ?? null))->all()]);
+
         $request->validate([
             'enquiry_date' => ['required', 'date', 'before_or_equal:today'],
             'company_name' => ['required', 'string', 'max:255'],
             'contact_person' => ['nullable', 'string', 'max:100'],
             'phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{7,20}$/'],
+            'alt_phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{7,20}$/'],
+            'contacts' => ['array', 'max:20'],
+            'contacts.*.role' => ['required', Rule::in(array_keys(\App\Models\LeadContact::ROLES))],
+            'contacts.*.name' => ['required', 'string', 'max:100'],
+            'contacts.*.phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{7,20}$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'city' => ['nullable', 'string', 'max:100'],
             'state' => ['nullable', 'string', 'max:100'],
@@ -200,6 +223,10 @@ class LeadController extends Controller
         ], [
             'lost_reason.required_if' => 'Pick why this lead was lost.',
             'phone.regex' => 'Enter a valid mobile number.',
+            'alt_phone.regex' => 'Enter a valid alternate mobile number.',
+            'contacts.*.name.required' => 'Enter the contact\'s name.',
+            'contacts.*.phone.required' => 'Enter the contact\'s number.',
+            'contacts.*.phone.regex' => 'Enter a valid mobile number for each contact.',
             'gstin.regex' => 'GSTIN must look like 27ABCDE1234F1Z5.',
             ...$this->productLineMessages(),
         ], [
@@ -211,7 +238,7 @@ class LeadController extends Controller
         ]);
 
         $data = $request->only([
-            'enquiry_date', 'company_name', 'contact_person', 'phone', 'email', 'city', 'state', 'address', 'industry',
+            'enquiry_date', 'company_name', 'contact_person', 'phone', 'alt_phone', 'email', 'city', 'state', 'address', 'industry',
             'source', 'source_detail', 'status', 'expected_close_date', 'assigned_to', 'notes',
         ]);
 

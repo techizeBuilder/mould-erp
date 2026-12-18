@@ -47,12 +47,15 @@
                 @endif
             </form>
 
+            <x-list.tools list="vouchers" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
-                    <thead><tr><th>Date</th><th>Entry</th><th>What happened</th><th class="text-right">Amount (₹)</th><th class="text-right">Actions</th></tr></thead>
+                    <thead><tr><x-list.check-all list="vouchers" />
+                        <th>Date</th><th>Entry</th><th>What happened</th><th class="text-right">Amount (₹)</th><th class="text-right">Actions</th></tr></thead>
                     <tbody>
                     @forelse ($vouchers as $voucher)
                         <tr>
+                            <x-list.check list="vouchers" :id="$voucher->id" />
                             <td class="whitespace-nowrap">{{ $voucher->voucher_date->format('d M Y') }}</td>
                             <td class="whitespace-nowrap">
                                 <a href="{{ route('accounts.vouchers.show', $voucher) }}" class="font-mono text-xs font-semibold text-navy-800 hover:underline">{{ $voucher->code }}</a>
@@ -73,7 +76,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="py-12 text-center text-sm text-slate-500">No money entries yet.</td></tr>
+                        <tr><td colspan="6" class="py-12 text-center text-sm text-slate-500">No money entries yet.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

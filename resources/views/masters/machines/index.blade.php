@@ -44,10 +44,12 @@
                 @endif
             </form>
 
+            <x-list.tools list="machines" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="machines" />
                         <th>Serial no.</th>
                         <th>Machine</th>
                         <th>Type / category</th>
@@ -63,6 +65,7 @@
                     <tbody>
                     @forelse ($machines as $machine)
                         <tr>
+                            <x-list.check list="machines" :id="$machine->id" />
                             <td class="font-mono text-xs font-semibold whitespace-nowrap text-navy-800">{{ $machine->code }}</td>
                             <td>
                                 <a href="{{ route('masters.machines.show', $machine) }}" class="font-semibold text-slate-800 hover:text-brand-600 hover:underline">{{ $machine->name }}</a>
@@ -74,7 +77,7 @@
                             <td class="text-center tabular-nums">{{ $machine->cavities ?? '—' }}</td>
                             <td class="whitespace-nowrap">{{ \App\Support\Capacity::range($machine->min_capacity_ml, $machine->max_capacity_ml) ?? '—' }}</td>
                             <td class="text-center tabular-nums">{{ $machine->moulds_count }}</td>
-                            <td><span class="badge whitespace-nowrap {{ $machine->statusTone() }}">{{ $machine->statusLabel() }}</span></td>
+                            <td><x-list.status list="machines" :record="$machine"><span class="badge whitespace-nowrap {{ $machine->statusTone() }}">{{ $machine->statusLabel() }}</span></x-list.status></td>
                             <td>
                                 <div class="flex justify-end gap-1.5">
                                     <a href="{{ route('masters.machines.show', $machine) }}" class="btn btn-secondary btn-sm" title="View"><x-icon name="eye" class="h-4 w-4" /></a>
@@ -92,7 +95,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="py-12 text-center">
+                            <td colspan="11" class="py-12 text-center">
                                 <x-icon name="cog" class="mx-auto h-10 w-10 text-slate-300" />
                                 <p class="mt-2 text-slate-500">No machines found.</p>
                             </td>

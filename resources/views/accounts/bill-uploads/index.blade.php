@@ -29,12 +29,15 @@
                     @endforeach
                 </div>
             </div>
+            <x-list.tools list="bill-uploads" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
-                    <thead><tr><th>Photo</th><th>Uploaded</th><th>Party</th><th>Bill no. / date</th><th class="text-right">Amount</th><th>Status</th><th></th></tr></thead>
+                    <thead><tr><x-list.check-all list="bill-uploads" />
+                        <th>Photo</th><th>Uploaded</th><th>Party</th><th>Bill no. / date</th><th class="text-right">Amount</th><th>Status</th><th></th></tr></thead>
                     <tbody>
                     @forelse ($uploads as $upload)
                         <tr>
+                            <x-list.check list="bill-uploads" :id="$upload->id" />
                             <td>
                                 <a href="{{ route('bill-upload.photo', $upload) }}" target="_blank" class="block h-14 w-14 overflow-hidden rounded border border-slate-200 bg-slate-50">
                                     @if ($upload->isImage())
@@ -51,7 +54,7 @@
                             <td class="whitespace-nowrap">{{ $upload->bill_number ?? '—' }}@if ($upload->bill_date)<div class="text-xs text-slate-500">{{ $upload->bill_date->format('d M Y') }}</div>@endif</td>
                             <td class="text-right tabular-nums">{{ $upload->amount ? '₹'.Money::format($upload->amount) : '—' }}</td>
                             <td>
-                                <span class="badge {{ $upload->statusTone() }}">{{ $upload->statusLabel() }}</span>
+                                <x-list.status list="bill-uploads" :record="$upload"><span class="badge {{ $upload->statusTone() }}">{{ $upload->statusLabel() }}</span></x-list.status>
                                 @if ($ai = $upload->aiBadge())<div class="mt-1"><span class="badge {{ $ai[1] }}" @if ($upload->ai_error) title="{{ $upload->ai_error }}" @endif>{{ $ai[0] }}</span></div>@endif
                                 @if ($upload->voucher)<div class="mt-1"><a href="{{ route('accounts.vouchers.show', $upload->voucher_id) }}" class="font-mono text-xs text-brand-600 hover:underline">{{ $upload->voucher->code }}</a></div>@endif
                                 @if ($upload->status === 'rejected' && $upload->review_note)<div class="mt-1 max-w-[12rem] text-xs text-red-600">{{ $upload->review_note }}</div>@endif
@@ -76,7 +79,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="py-8 text-center text-sm text-slate-500">No bill photos here.</td></tr>
+                        <tr><td colspan="8" class="py-8 text-center text-sm text-slate-500">No bill photos here.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

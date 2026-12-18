@@ -24,6 +24,7 @@
 
                 <x-form.input name="contact_person" label="Contact person" :value="$customer->contact_person" maxlength="100" />
                 <x-form.input name="phone" label="Mobile" :value="$customer->phone" required maxlength="20" />
+                <x-form.input name="alt_phone" label="Alternate mobile" :value="$customer->alt_phone" maxlength="20" />
                 <x-form.input name="email" label="Email" type="email" :value="$customer->email" maxlength="255" />
 
                 <x-form.input name="city" label="City" :value="$customer->city" maxlength="100" />

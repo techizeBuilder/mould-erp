@@ -37,10 +37,12 @@
                 @endif
             </form>
 
+            <x-list.tools list="necks" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="necks" />
                         <th>Serial no.</th>
                         <th>Neck</th>
                         <th class="text-right">Size Dia (mm)</th>
@@ -55,6 +57,7 @@
                     <tbody>
                     @forelse ($necks as $neck)
                         <tr>
+                            <x-list.check list="necks" :id="$neck->id" />
                             <td class="font-mono text-xs font-semibold whitespace-nowrap text-navy-800">{{ $neck->code }}</td>
                             <td><a href="{{ route('masters.necks.show', $neck) }}" class="font-semibold text-slate-800 hover:text-brand-600 hover:underline">{{ $neck->name }}</a></td>
                             <td class="text-right tabular-nums">{{ $mm($neck->neck_size_mm) }}</td>
@@ -62,7 +65,7 @@
                             <td class="text-right tabular-nums">{{ $mm($neck->neck_height_mm) }}</td>
                             <td class="text-center tabular-nums">{{ $neck->moulds_count }}</td>
                             <td class="text-center tabular-nums">{{ $neck->products_count }}</td>
-                            <td><span class="badge {{ $neck->statusTone() }}">{{ $neck->statusLabel() }}</span></td>
+                            <td><x-list.status list="necks" :record="$neck"><span class="badge {{ $neck->statusTone() }}">{{ $neck->statusLabel() }}</span></x-list.status></td>
                             <td>
                                 <div class="flex justify-end gap-1.5">
                                     <a href="{{ route('masters.necks.show', $neck) }}" class="btn btn-secondary btn-sm" title="View"><x-icon name="eye" class="h-4 w-4" /></a>
@@ -73,7 +76,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="9" class="py-12 text-center text-sm text-slate-500">No necks found.</td></tr>
+                        <tr><td colspan="10" class="py-12 text-center text-sm text-slate-500">No necks found.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

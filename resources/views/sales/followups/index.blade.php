@@ -54,10 +54,12 @@
                 @endif
             </form>
 
+            <x-list.tools list="followups" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="followups" />
                         <th>When</th>
                         <th>Buyer</th>
                         <th>Purpose</th>
@@ -71,6 +73,7 @@
                     @forelse ($followUps as $f)
                         @php $subject = $f->subject(); @endphp
                         <tr>
+                            <x-list.check list="followups" :id="$f->id" />
                             <td class="whitespace-nowrap {{ $f->isOverdue() ? 'font-semibold text-red-700' : '' }}">
                                 {{ $f->due_at->format('d M Y') }}
                                 <div class="text-xs font-normal text-slate-500">{{ $f->due_at->format('h:i A') }}</div>
@@ -85,10 +88,10 @@
                             </td>
                             <td class="max-w-xs">
                                 @if ($subject)<a href="{{ route($subject[1], $subject[2]) }}" class="font-mono text-xs font-semibold text-brand-600 hover:underline">{{ $subject[0] }}</a>@endif
-                                @if ($f->product)<div class="truncate text-xs text-slate-500" title="{{ $f->product->name }}">{{ $f->product->name }}</div>@endif
+                                @if ($f->lines()->isNotEmpty())<div class="truncate text-xs text-slate-500" title="{{ $f->lines()->map->label()->join(', ') }}">{{ $f->lines()->first()->label() }}{{ $f->lines()->count() > 1 ? ' +'.($f->lines()->count() - 1).' more' : '' }}</div>@endif
                             </td>
                             <td class="whitespace-nowrap">{{ $f->assignee?->name ?? '—' }}</td>
-                            <td><span class="badge {{ $f->statusTone() }}">{{ $f->statusLabel() }}</span></td>
+                            <td><x-list.status list="followups" :record="$f"><span class="badge {{ $f->statusTone() }}">{{ $f->statusLabel() }}</span></x-list.status></td>
                             <td>
                                 <div class="flex justify-end gap-1.5">
                                     <a href="{{ route('sales.followups.show', $f) }}" class="btn btn-secondary btn-sm" title="{{ $f->isPending() ? 'Open / complete' : 'View' }}"><x-icon name="{{ $f->isPending() ? 'check' : 'eye' }}" class="h-4 w-4" /></a>
@@ -101,7 +104,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="py-12 text-center text-sm text-slate-500">Nothing here.</td></tr>
+                        <tr><td colspan="8" class="py-12 text-center text-sm text-slate-500">Nothing here.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

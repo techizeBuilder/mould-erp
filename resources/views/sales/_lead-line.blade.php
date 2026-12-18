@@ -21,8 +21,12 @@
         <div class="md:col-span-5" data-line-product>
             <x-search-picker :name="$name('product_id')" :url="route('sales.leads.product-search')" label="Product"
                              placeholder="Search product by name or code" empty="No product matches — use “Enter a custom spec” below."
-                             :value="$picked?->id" :title="$picked?->name" :meta="$picked ? collect([$picked->code, $picked->bill_name])->filter()->join(' · ') : null" />
+                             :value="$picked?->id" :title="$picked?->name" :meta="$picked ? collect([$picked->code, $picked->bill_name])->filter()->join(' · ') : null"
+                             :image="$picked ? $picked->imageUrl() : false" />
             @if ($err('product_id'))<p class="form-error">{{ $err('product_id') }}</p>@endif
+            @module('product_master', 'create')
+                <a href="{{ route('masters.products.create') }}" target="_blank" class="mt-1 mr-3 inline-block text-xs font-semibold text-brand-600 hover:underline">+ Add new product to Product Master</a>
+            @endmodule
         </div>
         <div class="md:col-span-2">
             <label class="form-label">Quantity <span class="text-red-600">*</span></label>

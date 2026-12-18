@@ -78,10 +78,12 @@
                 @endif
             </form>
 
+            <x-list.tools list="leads" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="leads" />
                         <th>Code</th>
                         <th>Buyer</th>
                         <th>Source</th>
@@ -95,6 +97,7 @@
                     <tbody>
                     @forelse ($leads as $lead)
                         <tr>
+                            <x-list.check list="leads" :id="$lead->id" />
                             <td class="font-mono text-xs font-semibold whitespace-nowrap text-navy-800">{{ $lead->code }}</td>
                             <td>
                                 <a href="{{ route('sales.leads.show', $lead) }}" class="font-semibold text-slate-800 hover:text-brand-600 hover:underline">{{ $lead->company_name }}</a>
@@ -118,7 +121,7 @@
                                     <span class="text-slate-400">—</span>
                                 @endif
                             </td>
-                            <td><span class="badge {{ $lead->statusTone() }}">{{ $lead->statusLabel() }}</span></td>
+                            <td><x-list.status list="leads" :record="$lead"><span class="badge {{ $lead->statusTone() }}">{{ $lead->statusLabel() }}</span></x-list.status></td>
                             <td>
                                 <div class="flex justify-end gap-1.5">
                                     <a href="{{ route('sales.leads.show', $lead) }}" class="btn btn-secondary btn-sm" title="View"><x-icon name="eye" class="h-4 w-4" /></a>
@@ -130,7 +133,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-12 text-center text-sm text-slate-500">
+                            <td colspan="9" class="py-12 text-center text-sm text-slate-500">
                                 No leads found.
                                 @module('sales_leads', 'create')<a href="{{ route('sales.leads.create') }}" class="font-semibold text-brand-600 hover:underline">Add the first one</a>.@endmodule
                             </td>

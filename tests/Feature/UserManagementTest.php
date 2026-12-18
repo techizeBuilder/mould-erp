@@ -189,4 +189,26 @@ class UserManagementTest extends TestCase
         $this->delete("/admin/designations/{$sub->designation_id}")->assertSessionHas('error');
         $this->assertDatabaseHas('designations', ['id' => $sub->designation_id]);
     }
+
+    public function test_designation_status_and_bulk_actions(): void
+    {
+        $this->actingAs($this->superAdmin());
+        $used = $this->subAdmin()->designation_id;
+        $free = Designation::create(['name' => 'Helper'])->id;
+
+        $this->patch("/admin/designations/{$free}/status", ['status' => 'inactive'])->assertSessionHas('success');
+        $this->assertDatabaseHas('designations', ['id' => $free, 'status' => 'inactive']);
+        $this->get('/admin/users/create')->assertOk()->assertDontSee(">Helper</option>", false);
+
+        $this->post('/admin/designations/bulk', ['ids' => [$used, $free], 'action' => 'status', 'status' => 'active'])->assertSessionHas('success');
+        $this->assertDatabaseHas('designations', ['id' => $free, 'status' => 'active']);
+
+        $this->post('/admin/designations/bulk', ['action' => 'delete'])->assertSessionHasErrors('ids');
+
+        $this->post('/admin/designations/bulk', ['ids' => [$used, $free], 'action' => 'delete', 'status' => ''])->assertSessionHas(['success', 'error']);
+        $this->assertDatabaseHas('designations', ['id' => $used]);
+        $this->assertDatabaseMissing('designations', ['id' => $free]);
+
+        $this->get('/admin/designations')->assertOk()->assertSee('Delete selected');
+    }
 }

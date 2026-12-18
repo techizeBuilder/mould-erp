@@ -38,7 +38,6 @@
                 <x-detail label="On">
                     @if ($subject)<a href="{{ route($subject[1], $subject[2]) }}" class="font-semibold text-brand-600 hover:underline">{{ $subject[0] }}</a>@endif
                 </x-detail>
-                <x-detail label="Product">{{ $followUp->product?->name }}</x-detail>
                 @if ($followUp->agenda)<x-detail label="Agenda" class="sm:col-span-2"><span class="whitespace-pre-line">{{ $followUp->agenda }}</span></x-detail>@endif
                 @if ($followUp->outcome)
                     <x-detail label="Outcome" class="sm:col-span-2"><span class="whitespace-pre-line">{{ $followUp->outcome }}</span></x-detail>
@@ -46,6 +45,28 @@
                 @endif
             </dl>
         </div>
+
+        @if ($followUp->lines()->isNotEmpty())
+            <div class="card">
+                <div class="card-header"><h2 class="card-title">Products discussed</h2></div>
+                <ul class="divide-y divide-slate-100">
+                    @foreach ($followUp->lines() as $line)
+                        <li class="flex items-start gap-4 px-5 py-3">
+                            @if ($url = $line->imageUrl())
+                                <a href="{{ $url }}" target="_blank" class="shrink-0"><img src="{{ $url }}" alt="{{ $line->label() }}" class="h-20 w-20 rounded border border-slate-200 object-contain"></a>
+                            @else
+                                <span class="flex h-20 w-20 shrink-0 items-center justify-center rounded border border-slate-200 bg-slate-50"><x-icon name="cube" class="h-7 w-7 text-slate-300" /></span>
+                            @endif
+                            <div>
+                                <div class="font-semibold text-slate-800">{{ $line->label() }}</div>
+                                @if ($line->quantity)<div class="text-sm text-slate-600">Quantity: {{ number_format($line->quantity) }}</div>@endif
+                                @if ($line->note)<div class="text-sm text-slate-500">{{ $line->note }}</div>@endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         @if ($followUp->isPending())
             @module('sales_followups', 'edit')

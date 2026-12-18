@@ -45,10 +45,12 @@
                 @endif
             </form>
 
+            <x-list.tools list="employees" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="employees" />
                         <th>Code</th>
                         <th>Employee</th>
                         <th>Department</th>
@@ -62,6 +64,7 @@
                     <tbody>
                     @forelse ($employees as $employee)
                         <tr>
+                            <x-list.check list="employees" :id="$employee->id" />
                             <td class="font-mono text-xs font-semibold whitespace-nowrap text-navy-800">{{ $employee->code }}</td>
                             <td>
                                 <div class="flex items-center gap-3">
@@ -86,7 +89,7 @@
                             </td>
                             <td class="whitespace-nowrap">{{ $employee->joining_date->format('d M Y') }}</td>
                             <td class="text-right tabular-nums whitespace-nowrap">₹{{ Money::format($employee->fixedGross(), 0) }}</td>
-                            <td><span class="badge {{ $employee->statusTone() }}">{{ $employee->statusLabel() }}</span></td>
+                            <td><x-list.status list="employees" :record="$employee"><span class="badge {{ $employee->statusTone() }}">{{ $employee->statusLabel() }}</span></x-list.status></td>
                             <td>
                                 <div class="flex justify-end gap-1.5">
                                     <a href="{{ route('hr.employees.show', $employee) }}" class="btn btn-secondary btn-sm" title="View"><x-icon name="eye" class="h-4 w-4" /></a>
@@ -98,7 +101,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-12 text-center text-sm text-slate-500">
+                            <td colspan="9" class="py-12 text-center text-sm text-slate-500">
                                 No employees found.
                                 @module('hr_employees', 'create')<a href="{{ route('hr.employees.create') }}" class="font-semibold text-brand-600 hover:underline">Add the first one</a>.@endmodule
                             </td>

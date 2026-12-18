@@ -20,7 +20,7 @@ class CustomerController extends Controller
             ->withCount(['salesOrders' => fn ($q) => $q->live()])
             ->when($request->filled('search'), function ($q) use ($request) {
                 $term = '%'.$request->search.'%';
-                $q->where(fn ($q) => $q->where('code', 'like', $term)->orWhere('company_name', 'like', $term)->orWhere('contact_person', 'like', $term)
+                $q->where(fn ($q) => $q->where('code', 'like', $term)->orWhere('company_name', 'like', $term)->orWhere('contact_person', 'like', $term)->orWhere('alt_phone', 'like', $term)
                     ->orWhere('phone', 'like', $term)->orWhere('city', 'like', $term)->orWhere('gstin', 'like', $term));
             })
             ->when($request->filled('industry'), fn ($q) => $q->where('industry', $request->industry))

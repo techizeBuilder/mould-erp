@@ -75,7 +75,7 @@ class Lead extends Model
     ];
 
     protected $fillable = [
-        'enquiry_date', 'company_name', 'contact_person', 'phone', 'email', 'city', 'state', 'address', 'gstin', 'industry',
+        'enquiry_date', 'company_name', 'contact_person', 'phone', 'alt_phone', 'email', 'city', 'state', 'address', 'gstin', 'industry',
         'source', 'source_detail', 'status', 'lost_reason', 'expected_close_date', 'assigned_to', 'notes',
     ];
 
@@ -85,6 +85,11 @@ class Lead extends Model
             'enquiry_date' => 'date',
             'expected_close_date' => 'date',
         ];
+    }
+
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(LeadContact::class)->orderBy('id');
     }
 
     public function items(): HasMany

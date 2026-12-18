@@ -45,6 +45,7 @@
             <dl class="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
                 <x-detail label="Contact person">{{ $customer->contact_person }}</x-detail>
                 <x-detail label="Mobile">{{ $customer->phone }}</x-detail>
+                <x-detail label="Alternate mobile">{{ $customer->alt_phone }}</x-detail>
                 <x-detail label="Email">{{ $customer->email }}</x-detail>
                 <x-detail label="City / state">{{ collect([$customer->city, $customer->state])->filter()->join(', ') }}</x-detail>
                 <x-detail label="GSTIN">{{ $customer->gstin }}</x-detail>

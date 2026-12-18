@@ -71,10 +71,12 @@
                 @endif
             </form>
 
+            <x-list.tools list="retention" />
             <div class="overflow-x-auto">
                 <table class="table-classic">
                     <thead>
                     <tr>
+                        <x-list.check-all list="retention" />
                         <th>Customer</th>
                         <th>Last order</th>
                         <th>Next expected</th>
@@ -82,13 +84,14 @@
                         <th class="text-right">Order value</th>
                         <th>Next follow-up</th>
                         <th>Health</th>
-                        <th class="text-right">Actions</th>
+                        <th>Status</th><th class="text-right">Actions</th>
                     </tr>
                     </thead>
                     <tbody>
                     @forelse ($customers as $customer)
                         @php $r = $customer->retention(); $next = $customer->followUps->first(); @endphp
                         <tr>
+                            <x-list.check list="retention" :id="$customer->id" />
                             <td>
                                 <a href="{{ route('sales.retention.show', $customer) }}" class="font-semibold text-slate-800 hover:text-brand-600 hover:underline">{{ $customer->company_name }}</a>
                                 <div class="text-xs text-slate-500">{{ collect([$customer->code, $customer->contact_person, $customer->phone])->filter()->join(' · ') }}</div>
@@ -115,6 +118,7 @@
                                 @endif
                             </td>
                             <td><span class="badge {{ RetentionHealth::tone($r['health']) }}">{{ RetentionHealth::label($r['health']) }}</span></td>
+                            <td><x-list.status list="retention" :record="$customer"><span class="badge bg-slate-100 text-slate-700">{{ ucfirst($customer->status) }}</span></x-list.status></td>
                             <td>
                                 <div class="flex justify-end gap-1.5">
                                     <a href="{{ route('sales.retention.show', $customer) }}" class="btn btn-secondary btn-sm" title="View"><x-icon name="eye" class="h-4 w-4" /></a>
@@ -126,7 +130,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-12 text-center text-sm text-slate-500">
+                            <td colspan="10" class="py-12 text-center text-sm text-slate-500">
                                 No customers found. Customers are added automatically when a quotation is won.
                                 @module('sales_retention', 'create')<a href="{{ route('sales.retention.create') }}" class="font-semibold text-brand-600 hover:underline">Add an existing customer</a>.@endmodule
                             </td>
