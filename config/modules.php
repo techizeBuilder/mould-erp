@@ -43,6 +43,12 @@ return [
     'accounts_vouchers' => ['label' => 'Money Entries', 'icon' => 'banknotes', 'group' => 'accounts', 'route' => 'accounts.vouchers.index', 'description' => 'Money received, money paid, sale and purchase bills, and cash ↔ bank transfers.'],
     'accounts_trial_balance' => ['label' => 'Balance Summary', 'icon' => 'chart', 'group' => 'accounts', 'route' => 'accounts.trial-balance.index', 'description' => 'What you have, what customers owe you and what you owe — on any date.'],
 
+    // Documents in the company's printed format. Tax invoices and sales orders are printed from their own pages.
+    'credit_notes' => ['label' => 'Credit Notes', 'icon' => 'document', 'group' => 'documents', 'route' => 'documents.credit-notes.index', 'description' => 'Credit notes to customers for returns and rate differences; posted to Accounts.'],
+    'debit_notes' => ['label' => 'Debit Notes', 'icon' => 'document', 'group' => 'documents', 'route' => 'documents.debit-notes.index', 'description' => 'Debit notes to customers or suppliers; posted to Accounts.'],
+    'purchase_orders' => ['label' => 'Purchase Orders', 'icon' => 'truck', 'group' => 'documents', 'route' => 'documents.purchase-orders.index', 'description' => 'Printed purchase orders to suppliers for material, moulds and machinery.'],
+    'delivery_challans' => ['label' => 'Delivery Challans', 'icon' => 'truck', 'group' => 'documents', 'route' => 'documents.delivery-challans.index', 'description' => 'Delivery notes for goods sent out for repair, job work or delivery.'],
+
     // Gate: give a gateman only this right ("Show" + "Create") and all they can do is upload bill photos.
     // Gate: check goods going out against their gate pass (made with the POS bill) and record the exit. Give a gateman "Show" + "Edit".
     'gate_pass' => ['label' => 'Gate Pass', 'icon' => 'truck', 'route' => 'gate-pass.index', 'description' => 'Scan or enter a gate pass, check the vehicle and goods, and let them out; each pass works once.'],

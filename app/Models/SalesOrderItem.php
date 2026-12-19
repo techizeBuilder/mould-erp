@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** One product on a sales order. Keeps the serial and name it was ordered under. */
 class SalesOrderItem extends Model
 {
-    protected $fillable = ['product_id', 'quantity', 'unit', 'rate', 'mould_charge'];
+    protected $fillable = ['product_id', 'quantity', 'unit', 'rate', 'mould_charge', 'detail'];
 
     protected function casts(): array
     {

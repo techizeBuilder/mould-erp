@@ -68,9 +68,12 @@
                                 class="absolute top-1/2 right-2 -translate-y-1/2 rounded px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50">Show</button>
                     </div>
                 </div>
-                <label class="flex items-center gap-2 text-sm text-slate-600">
-                    <input type="checkbox" name="remember" class="h-4 w-4 rounded border-slate-300 accent-brand-600"> Keep me signed in
-                </label>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="flex items-center gap-2 text-sm text-slate-600">
+                        <input type="checkbox" name="remember" class="h-4 w-4 rounded border-slate-300 accent-brand-600"> Keep me signed in
+                    </label>
+                    <a href="{{ route('password.request') }}" class="text-sm font-semibold text-brand-600 hover:underline">Forgot password?</a>
+                </div>
                 <button type="submit" class="btn btn-primary w-full py-2.5">Sign in</button>
             </form>
         </div>

@@ -16,7 +16,14 @@
                 </div>
                 <div class="flex flex-wrap gap-2 print:hidden">
                     <button type="button" onclick="window.print()" class="btn btn-secondary"><x-icon name="printer" class="h-4 w-4" /> Print</button>
-                    @if ($voucher->isPos())
+                    @if ($voucher->type === 'sales')
+                        <a href="{{ route('print.invoice', $voucher) }}" class="btn btn-primary"><x-icon name="document" class="h-4 w-4" /> Tax Invoice</a>
+                        @module('credit_notes', 'create')<a href="{{ route('documents.credit-notes.create', ['bill' => $voucher->id]) }}" class="btn btn-secondary">Credit note</a>@endmodule
+                        @module('debit_notes', 'create')<a href="{{ route('documents.debit-notes.create', ['bill' => $voucher->id]) }}" class="btn btn-secondary">Debit note</a>@endmodule
+                    @endif
+                    @if ($voucher->tradeDocument)
+                        @module($voucher->tradeDocument->module(), 'view')<a href="{{ $voucher->tradeDocument->routeTo('print') }}" class="btn btn-primary">{{ $voucher->tradeDocument->label() }} {{ $voucher->tradeDocument->number }}</a>@endmodule
+                    @elseif ($voucher->isPos())
                         @php $posBill = $voucher->type === 'sales' ? $voucher : \App\Models\Voucher::where('pos_receipt_id', $voucher->id)->first(); @endphp
                         <span class="badge self-center bg-indigo-100 text-indigo-800">Made at POS{{ $voucher->type === 'sales' ? ' · '.($voucher->pos_payment === 'paid' ? 'paid at counter' : 'payment pending') : '' }}</span>
                         @if ($posBill)@module('pos', 'view')<a href="{{ route('pos.show', $posBill) }}" class="btn btn-secondary">POS bill {{ $posBill->code }}</a>@endmodule @endif

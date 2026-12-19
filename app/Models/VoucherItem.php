@@ -13,7 +13,7 @@ class VoucherItem extends Model
     /** Units a bill line can be in: the product units, plus kg for material and nos for anything else. */
     public const UNITS = Product::UNITS + ['kg' => 'Kg', 'nos' => 'Nos'];
 
-    protected $fillable = ['product_id', 'product_code', 'description', 'hsn_code', 'quantity', 'unit', 'rate', 'amount', 'sort'];
+    protected $fillable = ['product_id', 'product_code', 'description', 'detail', 'hsn_code', 'quantity', 'unit', 'rate', 'amount', 'sort'];
 
     protected function casts(): array
     {
@@ -43,6 +43,7 @@ class VoucherItem extends Model
             'product_title' => $this->description,
             'product_meta' => $this->product_code,
             'description' => $this->description,
+            'detail' => $this->detail,
             'hsn_code' => $this->hsn_code,
             'quantity' => (float) $this->quantity,
             'unit' => $this->unit,

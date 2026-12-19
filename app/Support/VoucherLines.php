@@ -66,6 +66,21 @@ class VoucherLines
         return $lines;
     }
 
+    /**
+     * Moves a sale's party (its first line, a debit) to the rounded total, with the difference on the Round Off ledger.
+     *
+     * @param  callable(): int  $roundLedger
+     */
+    public static function roundParty(array $lines, float $roundOff, callable $roundLedger): array
+    {
+        if ($roundOff != 0.0) {
+            $lines[0]['debit'] = round($lines[0]['debit'] + $roundOff, 2);
+            $lines[] = $roundOff > 0 ? self::cr($roundLedger(), $roundOff) : self::dr($roundLedger(), -$roundOff);
+        }
+
+        return $lines;
+    }
+
     /** Compared in paise, so floating-point dust can't make balanced books look unbalanced. */
     public static function isBalanced(array $lines): bool
     {

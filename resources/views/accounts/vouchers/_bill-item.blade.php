@@ -22,6 +22,7 @@
             <label class="form-label" for="item-desc-{{ $i }}">Description <span class="text-red-600">*</span></label>
             <input id="item-desc-{{ $i }}" name="{{ $field('description') }}" value="{{ $row['description'] ?? '' }}" maxlength="255" required class="form-input" placeholder="What is being billed" data-item-description>
             @if ($err('description'))<p class="form-error">{{ $err('description') }}</p>@endif
+            <input name="{{ $field('detail') }}" value="{{ $row['detail'] ?? '' }}" maxlength="500" class="form-input mt-1 text-sm" placeholder="Printed below it, e.g. 67 PKT *45 PCS (optional)" aria-label="Line note">
         </div>
         <div>
             <label class="form-label" for="item-hsn-{{ $i }}">HSN</label>

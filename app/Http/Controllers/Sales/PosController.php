@@ -27,6 +27,11 @@ class PosController extends Controller
 {
     public function index()
     {
+        // This is the menu link: someone who may see POS but not bill gets the bills, not "Access denied".
+        if (! auth()->user()->canModule('pos', 'create')) {
+            return redirect()->route('pos.bills');
+        }
+
         $products = Product::where('status', 'active')->orderBy('name')
             ->get(['id', 'code', 'name', 'product_type', 'unit', 'pieces_per_pack', 'hsn_code', 'image_path']);
         $stock = StockItem::whereIn('product_id', $products->pluck('id'))->pluck('quantity', 'product_id');

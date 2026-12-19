@@ -13,6 +13,7 @@ class Modules
         'sales' => ['label' => 'Sales & CRM', 'icon' => 'cart'],
         'orders' => ['label' => 'Order Management', 'icon' => 'document'],
         'accounts' => ['label' => 'Accounts', 'icon' => 'calculator'],
+        'documents' => ['label' => 'Bills & Documents', 'icon' => 'document'],
         'hr' => ['label' => 'HR & Payroll', 'icon' => 'users'],
     ];
 
@@ -24,7 +25,7 @@ class Modules
     public const NAV = [
         'Sales' => ['group:sales', 'group:orders', 'pos', 'whatsapp_chat'],
         'Factory' => ['production', 'quality', 'packaging', 'inventory', 'purchase', 'gate_pass'],
-        'Finance' => ['group:accounts', 'bill_upload'],
+        'Finance' => ['group:accounts', 'group:documents', 'bill_upload'],
         'People' => ['group:hr'],
         'Setup' => ['group:masters', 'reports'],
     ];

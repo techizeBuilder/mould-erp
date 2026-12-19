@@ -38,6 +38,14 @@ Route::post('webhooks/whatsapp', [\App\Http\Controllers\Webhooks\WhatsAppWebhook
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+
+    // Forgot password: a code by email, then a new password.
+    Route::controller(\App\Http\Controllers\PasswordResetController::class)->group(function () {
+        Route::get('forgot-password', 'request')->name('password.request');
+        Route::post('forgot-password', 'send')->middleware('throttle:10,1')->name('password.email');
+        Route::get('reset-password', 'form')->name('password.reset');
+        Route::post('reset-password', 'reset')->middleware('throttle:10,1')->name('password.update');
+    });
 });
 
 // Employee attendance app (Hindi): mobile number + 4-digit PIN, separate from ERP user logins.
@@ -121,7 +129,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
 
     Route::prefix('pos')->name('pos.')->controller(\App\Http\Controllers\Sales\PosController::class)->group(function () {
-        Route::get('/', 'index')->middleware('module:pos,create')->name('index');
+        Route::get('/', 'index')->middleware('module:pos,show')->name('index');
         Route::post('/', 'store')->middleware('module:pos,create')->name('store');
         Route::get('customers', 'customers')->middleware('module:pos,create')->name('customers');
         Route::get('customers/{customer}/rates', 'rates')->middleware('module:pos,create')->name('rates');
@@ -298,6 +306,32 @@ Route::middleware(['auth', 'active'])->group(function () {
         }
 
         Route::get('trial-balance', TrialBalanceController::class)->middleware('module:accounts_trial_balance,view')->name('trial-balance.index');
+    });
+
+    // Documents in the company's printed format: credit / debit notes, purchase orders, delivery challans.
+    Route::prefix('documents')->name('documents.')->group(function () {
+        Route::get('product-search', [\App\Http\Controllers\Documents\TradeDocumentController::class, 'productSearch'])->name('product-search');
+        foreach (\App\Models\TradeDocument::TYPES as $type => ['uri' => $uri, 'module' => $module]) {
+            Route::controller(\App\Http\Controllers\Documents\TradeDocumentController::class)->prefix($uri)->name("$uri.")->group(function () use ($type, $module) {
+                Route::get('/', 'index')->middleware("module:$module,show")->name('index')->defaults('type', $type);
+                Route::get('create', 'create')->middleware("module:$module,create")->name('create')->defaults('type', $type);
+                Route::post('/', 'store')->middleware("module:$module,create")->name('store')->defaults('type', $type);
+                Route::get('{document}/print', 'print')->middleware("module:$module,view")->name('print')->defaults('type', $type);
+                Route::get('{document}/edit', 'edit')->middleware("module:$module,edit")->name('edit')->defaults('type', $type);
+                Route::put('{document}', 'update')->middleware("module:$module,edit")->name('update')->defaults('type', $type);
+                Route::delete('{document}', 'destroy')->middleware("module:$module,delete")->name('destroy')->defaults('type', $type);
+            });
+        }
+    });
+
+    // Tax invoice and sales order in the company's printed format; rights are checked in the controller.
+    Route::controller(\App\Http\Controllers\Documents\PrintController::class)->prefix('print')->name('print.')->group(function () {
+        Route::get('invoice/{voucher}', 'invoice')->name('invoice');
+        Route::get('invoice/{voucher}/details', 'invoiceDetails')->name('invoice.details');
+        Route::put('invoice/{voucher}/details', 'saveInvoiceDetails')->name('invoice.details.save');
+        Route::get('sales-order/{salesOrder}', 'salesOrder')->name('sales-order');
+        Route::get('sales-order/{salesOrder}/details', 'salesOrderDetails')->name('sales-order.details');
+        Route::put('sales-order/{salesOrder}/details', 'saveSalesOrderDetails')->name('sales-order.details.save');
     });
 
     // HR & Payroll — each screen is gated by the matching right on its HR module.

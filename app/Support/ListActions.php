@@ -40,6 +40,10 @@ class ListActions
             'sales-orders' => ['model' => M\SalesOrder::class, 'module' => 'orders_sales', 'delete' => [C\Orders\SalesOrderController::class, 'salesOrder']],
             'vouchers' => ['model' => M\Voucher::class, 'module' => 'accounts_vouchers', 'delete' => [C\Accounts\VoucherController::class, 'voucher']],
             'payroll' => ['model' => M\PayrollRun::class, 'module' => 'hr_payroll', 'delete' => [C\Hr\PayrollController::class, 'run']],
+            'credit-notes' => self::tradeDocuments('credit_notes'),
+            'debit-notes' => self::tradeDocuments('debit_notes'),
+            'purchase-orders' => self::tradeDocuments('purchase_orders'),
+            'delivery-challans' => self::tradeDocuments('delivery_challans'),
             default => abort(404),
         };
 
@@ -67,6 +71,12 @@ class ListActions
                 return null;
             },
         ];
+    }
+
+    /** destroy() checks the rights on each document's own type, as the four lists share one table. */
+    private static function tradeDocuments(string $module): array
+    {
+        return ['model' => M\TradeDocument::class, 'module' => $module, 'delete' => [C\Documents\TradeDocumentController::class, 'document']];
     }
 
     private static function ledgers(): array

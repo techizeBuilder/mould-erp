@@ -29,5 +29,11 @@
         </div>
         <button class="btn btn-primary w-full justify-center py-3 text-base">लॉग इन</button>
         <p class="text-center text-xs text-slate-500">PIN नहीं है या भूल गए? HR से संपर्क करें।</p>
+        {{-- Testing help, never shown on the live site. --}}
+        @if (app()->isLocal())
+            <p class="rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-center text-sm text-amber-900">
+                Local test: मोबाइल <strong>8758058916</strong> · PIN <strong>1234</strong>
+            </p>
+        @endif
     </form>
 @endsection

@@ -15,6 +15,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 print:hidden">
             <a href="{{ route('pos.index') }}" class="btn btn-primary"><x-icon name="plus" class="h-4 w-4" /> New bill</a>
             <div class="flex flex-wrap gap-2">
+                <a href="{{ route('print.invoice', $bill) }}" class="btn btn-primary"><x-icon name="document" class="h-4 w-4" /> Tax Invoice</a>
                 <button type="button" onclick="window.print()" class="btn btn-secondary"><x-icon name="printer" class="h-4 w-4" /> Print</button>
                 @module('accounts_vouchers', 'view')<a href="{{ route('accounts.vouchers.show', $bill) }}" class="btn btn-secondary">In Accounts</a>@endmodule
                 @if (! $paid)

@@ -103,6 +103,12 @@
                 <template data-item-template>
                     @include('accounts.vouchers._bill-item', ['i' => '__I__', 'row' => []])
                 </template>
+                @if ($voucher->type === 'sales')
+                    <label class="flex items-center justify-end gap-2 border-t border-slate-200 px-5 pt-3 text-sm text-slate-600">
+                        <input type="hidden" name="round_off" value="0">
+                        <input type="checkbox" name="round_off" value="1" class="h-4 w-4 accent-brand-600" data-round-off @checked(old('round_off', ! $voucher->exists || (float) $voucher->round_off != 0 || (float) $voucher->amount == round((float) $voucher->amount)))> Round off to the nearest rupee
+                    </label>
+                @endif
                 <dl class="flex flex-wrap justify-end gap-x-8 gap-y-1 border-t border-slate-200 px-5 py-3 text-sm">
                     <div class="flex gap-2"><dt class="text-slate-500">Amount before GST</dt><dd class="tabular-nums" data-taxable>₹0</dd></div>
                     <div class="flex gap-2"><dt class="text-slate-500">GST</dt><dd class="tabular-nums" data-gst>₹0</dd></div>
@@ -178,7 +184,7 @@
                 const tax = round(taxable * num(document.getElementById('gst_rate')) / 100);
                 form.querySelector('[data-taxable]').textContent = money(taxable);
                 form.querySelector('[data-gst]').textContent = money(tax);
-                form.querySelector('[data-total]').textContent = money(taxable + tax);
+                form.querySelector('[data-total]').textContent = money(form.querySelector('[data-round-off]')?.checked ? Math.round(round(taxable + tax)) : taxable + tax);
             };
 
             form.querySelector('[data-item-add]').addEventListener('click', () => {

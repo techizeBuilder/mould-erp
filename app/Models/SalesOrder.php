@@ -51,6 +51,7 @@ class SalesOrder extends Model
             'required_by' => 'date',
             'po_date' => 'date',
             'decided_at' => 'datetime',
+            'print_details' => 'array',
             'discount_percent' => 'decimal:2',
             'gst_percent' => 'decimal:2',
             'freight_amount' => 'decimal:2',

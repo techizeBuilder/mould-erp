@@ -94,6 +94,20 @@ class Ledger extends Model
         return self::where('system_key', $key)->firstOrFail();
     }
 
+    /** Where the paise dropped or added to make a bill a whole rupee go. Made the first time it is needed. */
+    public static function roundOff(): self
+    {
+        if ($ledger = self::where('system_key', 'round_off')->first()) {
+            return $ledger;
+        }
+
+        $ledger = new self(['name' => self::where('name', 'Round Off')->exists() ? 'Round Off (bills)' : 'Round Off', 'ledger_group' => 'indirect_expenses', 'status' => 'active']);
+        $ledger->system_key = 'round_off';
+        $ledger->save();
+
+        return $ledger;
+    }
+
     /** Group labels under their nature, for a select with optgroups. */
     public static function groupOptions(): array
     {

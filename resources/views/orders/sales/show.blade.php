@@ -24,7 +24,7 @@
                     <h2 class="card-title">Sales order <span class="badge ml-1 {{ $order->statusTone() }}">{{ $order->statusLabel() }}</span></h2>
                 </div>
                 <div class="flex flex-wrap gap-2 print:hidden">
-                    <button type="button" onclick="window.print()" class="btn btn-secondary"><x-icon name="printer" class="h-4 w-4" /> Print</button>
+                    <a href="{{ route('print.sales-order', $order) }}" class="btn btn-secondary"><x-icon name="printer" class="h-4 w-4" /> Print</a>
                     @if ($order->isPending())
                         @module('orders_approval', 'view')
                             <a href="{{ route('orders.approval.show', $order) }}" class="btn btn-primary"><x-icon name="shield" class="h-4 w-4" /> Review for approval</a>

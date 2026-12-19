@@ -68,6 +68,8 @@ class Voucher extends Model
             'taxable_amount' => 'decimal:2',
             'gst_rate' => 'decimal:2',
             'is_interstate' => 'boolean',
+            'round_off' => 'decimal:2',
+            'print_details' => 'array',
         ];
     }
 
@@ -127,6 +129,12 @@ class Voucher extends Model
     public function posReceipt(): BelongsTo
     {
         return $this->belongsTo(self::class, 'pos_receipt_id');
+    }
+
+    /** The credit / debit note this entry was made for: it is changed there, not here. */
+    public function tradeDocument(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(TradeDocument::class);
     }
 
     public function isBill(): bool
@@ -200,16 +208,19 @@ class Voucher extends Model
         return $code;
     }
 
-    /** Saves the voucher and replaces its lines together, refusing anything that doesn't balance. */
-    public function post(array $lines): static
+    /**
+     * Saves the voucher and replaces its lines together, refusing anything that doesn't balance.
+     * $amount is the bill's own total, where a round-off line makes the debit side differ from it.
+     */
+    public function post(array $lines, ?float $amount = null): static
     {
         if (! VoucherLines::isBalanced($lines)) {
             throw new InvalidArgumentException('A voucher must have equal debits and credits.');
         }
 
-        return DB::transaction(function () use ($lines) {
+        return DB::transaction(function () use ($lines, $amount) {
             $this->code ??= self::nextCode($this->type);
-            $this->amount = VoucherLines::total($lines, 'debit');
+            $this->amount = $amount ?? VoucherLines::total($lines, 'debit');
             $this->save();
             $this->lines()->delete();
             $this->lines()->createMany($lines);

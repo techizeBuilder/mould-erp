@@ -46,6 +46,8 @@ class Settings
                 'intro' => 'Your business details. They appear in the sidebar, on invoices, salary slips, emails and printouts.',
                 'fields' => [
                     'company_name' => ['label' => 'Company name', 'type' => 'text', 'required' => true, 'max' => 150, 'config' => ['company.name', 'app.name']],
+                    'company_legal_name' => ['label' => 'Name on bills', 'type' => 'text', 'max' => 150, 'config' => ['company.legal_name'], 'hint' => 'Printed on invoices, orders, notes and challans. Blank uses the company name.'],
+                    'company_msme' => ['label' => 'MSME registration no.', 'type' => 'text', 'max' => 50, 'config' => ['company.msme'], 'placeholder' => 'UDYAM-…'],
                     'company_tagline' => ['label' => 'Tagline', 'type' => 'text', 'max' => 150, 'config' => ['company.tagline'], 'placeholder' => 'e.g. PET preforms & bottles manufacturer'],
                     'company_description' => ['label' => 'Business description', 'type' => 'textarea', 'max' => 5000, 'config' => ['company.description'], 'hint' => 'What the business does. Also given to the AI assistant as background.'],
                     'company_phone' => ['label' => 'Phone', 'type' => 'text', 'max' => 50, 'config' => ['company.phone']],
@@ -66,8 +68,11 @@ class Settings
                     'bank_account_number' => ['label' => 'Account number', 'type' => 'text', 'max' => 40, 'config' => ['company.bank.account_number']],
                     'bank_ifsc' => ['label' => 'IFSC', 'type' => 'text', 'max' => 11, 'config' => ['company.bank.ifsc'], 'upper' => true],
                     'bank_branch' => ['label' => 'Branch', 'type' => 'text', 'max' => 150, 'config' => ['company.bank.branch']],
+                    'bank_swift' => ['label' => 'SWIFT code', 'type' => 'text', 'max' => 15, 'config' => ['company.bank.swift'], 'upper' => true],
                     'company_upi' => ['label' => 'UPI ID', 'type' => 'text', 'max' => 100, 'config' => ['company.upi'], 'placeholder' => 'name@bank'],
                     'invoice_terms' => ['label' => 'Invoice terms', 'type' => 'textarea', 'max' => 2000, 'config' => ['company.invoice_terms'], 'placeholder' => "e.g. Goods once sold will not be taken back.\nSubject to local jurisdiction."],
+                    'invoice_declaration' => ['label' => 'Declaration on tax invoice', 'type' => 'textarea', 'max' => 1000, 'config' => ['company.invoice_declaration']],
+                    'order_declaration' => ['label' => 'Declaration on sales order', 'type' => 'textarea', 'max' => 1000, 'config' => ['company.order_declaration']],
                 ],
             ],
             'branding' => [

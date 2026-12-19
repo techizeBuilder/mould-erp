@@ -103,6 +103,9 @@
                             <td><x-list.status list="purchase-requests" :record="$r"><span class="badge {{ $r->statusTone() }}">{{ $r->statusLabel() }}</span></x-list.status></td>
                             <td class="text-sm">{{ $r->supplier?->name ?? '—' }}@if ($r->expected_on)<div class="text-xs text-slate-500">by {{ $r->expected_on->format('d M Y') }}</div>@endif @if ($r->rate)<div class="text-xs text-slate-500">@ ₹{{ (float) $r->rate }}</div>@endif</td>
                             <td class="text-right">
+                                @if ($r->status === 'ordered' && $r->supplier_ledger_id)
+                                    @module('purchase_orders', 'create')<a href="{{ route('documents.purchase-orders.create', ['request' => $r->id]) }}" class="btn btn-secondary btn-sm" title="Make a printed purchase order">PO</a>@endmodule
+                                @endif
                                 @if (in_array($r->status, ['open', 'ordered'], true))
                                     @module('purchase', 'edit')
                                         <details class="relative inline-block text-left">

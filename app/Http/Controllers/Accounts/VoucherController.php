@@ -91,6 +91,9 @@ class VoucherController extends Controller
 
     public function edit(Request $request, Voucher $voucher)
     {
+        if ($voucher->tradeDocument) {
+            return $this->documentOnly($voucher);
+        }
         if ($voucher->isPos()) {
             return $this->posOnly($voucher);
         }
@@ -100,6 +103,9 @@ class VoucherController extends Controller
 
     public function update(Request $request, Voucher $voucher)
     {
+        if ($voucher->tradeDocument) {
+            return $this->documentOnly($voucher);
+        }
         if ($voucher->isPos()) {
             return $this->posOnly($voucher);
         }
@@ -115,8 +121,20 @@ class VoucherController extends Controller
             ->with('error', "{$voucher->code} was made at the POS counter. Cancel it from POS → Bills, which also puts its products back in stock.");
     }
 
+    /** The entry behind a credit / debit note always matches the note, so it is changed or deleted only with it. */
+    protected function documentOnly(Voucher $voucher)
+    {
+        $document = $voucher->tradeDocument;
+
+        return redirect()->route('accounts.vouchers.show', $voucher)
+            ->with('error', "{$voucher->code} belongs to {$document->label()} {$document->number}. Change or delete it there.");
+    }
+
     public function destroy(Voucher $voucher)
     {
+        if ($voucher->tradeDocument) {
+            return $this->documentOnly($voucher);
+        }
         if ($voucher->isPos()) {
             return $this->posOnly($voucher);
         }
@@ -238,7 +256,7 @@ class VoucherController extends Controller
         $upload = ! $voucher->exists && $request->filled('bill_upload_id') ? $this->openUpload($request->integer('bill_upload_id'), $voucher->type) : null;
 
         DB::transaction(function () use ($voucher, $lines, $items, $upload, $request) {
-            $voucher->post($lines);
+            $voucher->post($lines, $voucher->isBill() ? round((float) $voucher->taxable_amount + VoucherLines::gst($voucher->taxable_amount, $voucher->gst_rate, $voucher->is_interstate)['tax'] + (float) $voucher->round_off, 2) : null);
             if ($items !== null) {
                 $voucher->items()->delete();
                 $voucher->items()->createMany($items);
@@ -286,6 +304,7 @@ class VoucherController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
             'items.*.description' => ['required', 'string', 'max:255'],
+            'items.*.detail' => ['nullable', 'string', 'max:500'],
             'items.*.hsn_code' => ['nullable', 'string', 'max:20'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
             'items.*.unit' => ['required', Rule::in(array_keys(VoucherItem::UNITS))],
@@ -303,6 +322,7 @@ class VoucherController extends Controller
                 'product_id' => $product?->id,
                 'product_code' => $product?->code,
                 'description' => trim($row['description']),
+                'detail' => trim((string) ($row['detail'] ?? '')) ?: null,
                 'hsn_code' => ($row['hsn_code'] ?? null) ?: $product?->hsn_code,
                 'quantity' => round((float) $row['quantity'], 3),
                 'unit' => $row['unit'],
@@ -337,9 +357,15 @@ class VoucherController extends Controller
         $gst = collect(['cgst', 'sgst', 'igst'])->mapWithKeys(fn ($part) => [$part => Ledger::system("{$side}_{$part}")->id])->all();
         $build = $voucher->type === 'sales' ? 'sale' : 'purchase';
 
-        return VoucherLines::$build(
+        $lines = VoucherLines::$build(
             $voucher->main_ledger_id, $voucher->counter_ledger_id, $taxable, $request->input('gst_rate'), $interstate, $gst
         );
+
+        // A sale bill can be rounded to a whole rupee; the paise go to the Round Off account.
+        $exact = VoucherLines::gst($taxable, $request->input('gst_rate'), $interstate)['total'];
+        $voucher->round_off = $voucher->type === 'sales' && $request->boolean('round_off') ? round(round($exact) - $exact, 2) : 0;
+
+        return VoucherLines::roundParty($lines, (float) $voucher->round_off, fn () => Ledger::roundOff()->id);
     }
 
     protected function journalLines(Request $request, Voucher $voucher): array

@@ -147,8 +147,9 @@ class SalesOrderController extends Controller
 
         DB::transaction(function () use ($request, $salesOrder, $data) {
             $salesOrder->update($data);
+            $notes = $salesOrder->items()->pluck('detail', 'product_id')->all();
             $salesOrder->items()->delete();
-            $this->syncItems($salesOrder, $request->input('items'));
+            $this->syncItems($salesOrder, $request->input('items'), $notes);
         });
 
         $short = MaterialPlanner::summary(MaterialPlanner::sync($salesOrder->fresh(), $request->user())['requests']);
@@ -208,7 +209,8 @@ class SalesOrderController extends Controller
         return redirect()->route('orders.sales.show', $salesOrder)->with('success', "Sales order {$salesOrder->code} cancelled.");
     }
 
-    protected function syncItems(SalesOrder $order, array $rows): void
+    /** $notes: the printed line notes of the lines being replaced, by product. */
+    protected function syncItems(SalesOrder $order, array $rows, array $notes = []): void
     {
         foreach ($rows as $row) {
             $order->items()->create([
@@ -217,6 +219,7 @@ class SalesOrderController extends Controller
                 'unit' => $row['unit'],
                 'rate' => $row['rate'],
                 'mould_charge' => $row['mould_charge'] ?? 0,
+                'detail' => $notes[$row['product_id']] ?? null,
             ]);
         }
         $order->recalculate();
